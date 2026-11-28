@@ -95,22 +95,30 @@ export const CameraMixin = (SuperClass) => {
         }
         return;
       }
-      if (this.fully) {
-        this.sendUpdate({
-          camera: this.fully_camera,
-        });
-      } else if (this._cameraVideo?.videoWidth) {
-        const video = this._cameraVideo;
-        const width = video.videoWidth;
-        const height = video.videoHeight;
-        this._canvas.width = width;
-        this._canvas.height = height;
-        const context = this._canvas.getContext("2d");
-        context.drawImage(video, 0, 0, width, height);
+      // A failed frame must not stop the loop.
+      try {
+        if (this.fully) {
+          const frame = this.fully_camera;
+          if (frame) {
+            this.sendUpdate({
+              camera: frame,
+            });
+          }
+        } else if (this._cameraVideo?.videoWidth) {
+          const video = this._cameraVideo;
+          const width = video.videoWidth;
+          const height = video.videoHeight;
+          this._canvas.width = width;
+          this._canvas.height = height;
+          const context = this._canvas.getContext("2d");
+          context.drawImage(video, 0, 0, width, height);
 
-        this.sendUpdate({
-          camera: this._canvas.toDataURL("image/jpeg"),
-        });
+          this.sendUpdate({
+            camera: this._canvas.toDataURL("image/jpeg"),
+          });
+        }
+      } catch (err) {
+        console.warn("Browser Mod: failed to send camera frame", err);
       }
 
       const interval = Math.round(1000 / this._framerate);
