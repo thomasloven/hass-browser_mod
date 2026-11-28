@@ -1,3 +1,10 @@
+## [3.5.0-beta.2](https://github.com/thomasloven/hass-browser_mod/compare/v3.5.0-beta.1...v3.5.0-beta.2) (2026-11-28)
+
+
+### Bug Fixes
+
+* Keep camera loop running when processing a frame throws ([#1430](https://github.com/thomasloven/hass-browser_mod/issues/1430)) ([954bedd](https://github.com/thomasloven/hass-browser_mod/commit/954bedd329387c5e3911d320fda96d7179a34707)), closes [#1429](https://github.com/thomasloven/hass-browser_mod/issues/1429)
+
 ## [3.5.0-beta.1](https://github.com/thomasloven/hass-browser_mod/compare/v3.5.0-beta.0...v3.5.0-beta.1) (2026-11-24)
 
 
