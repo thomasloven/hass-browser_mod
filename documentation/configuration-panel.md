@@ -10,7 +10,7 @@ This section shows all currently registered _Browsers_ and allows you to unregis
 
 You can also lock browsers so they cannot be unregistered or changed by a non-admin user.
 
-Global, user and Browser settings can only be changed by admin users. Non-admin
+Global, User and Browser settings can only be changed by admin users. Non-admin
 users can still register their own Browser (for example, with auto-register),
 but cannot change its settings.
 
