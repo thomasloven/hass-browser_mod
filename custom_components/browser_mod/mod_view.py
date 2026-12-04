@@ -157,9 +157,11 @@ async def async_setup_view(hass: HomeAssistant):
         },
     )
 
-    # Also load Browser Mod as a lovelace resource so it's accessible to Cast
+    # Also load Browser Mod as a lovelace resource so it's accessible to Cast.
+    # Use the same URL as the extra module URL: browsers then fetch and
+    # evaluate the script once instead of once per URL.
     resources = hass.data["lovelace"].resources
-    resourceUrl = FRONTEND_SCRIPT_URL + "?automatically-added" + "&" + version
+    resourceUrl = frontend_script_url
     if resources:
         if not resources.loaded:
             await resources.async_load()
@@ -169,7 +171,7 @@ async def async_setup_view(hass: HomeAssistant):
         for r in resources.async_items():
             if r["url"].startswith(FRONTEND_SCRIPT_URL):
                 frontend_added = True
-                if not r["url"].endswith(version):
+                if r["url"] != resourceUrl:
                     if isinstance(resources, ResourceStorageCollection):
                         await resources.async_update_item(
                             r["id"], 
