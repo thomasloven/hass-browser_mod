@@ -1,3 +1,10 @@
+## [3.5.0-beta.3](https://github.com/thomasloven/hass-browser_mod/compare/v3.5.0-beta.2...v3.5.0-beta.3) (2026-12-04)
+
+
+### Bug Fixes
+
+* Use the same URL for the Cast dashboard resource as the extra module URL ([1e12dc2](https://github.com/thomasloven/hass-browser_mod/commit/1e12dc2708f034028a217d1c266df8b9245a43a4))
+
 ## [3.5.0-beta.2](https://github.com/thomasloven/hass-browser_mod/compare/v3.5.0-beta.1...v3.5.0-beta.2) (2026-11-28)
 
 
