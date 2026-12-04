@@ -1,3 +1,23 @@
+## [3.5.0](https://github.com/thomasloven/hass-browser_mod/compare/v3.4.2...v3.5.0) (2026-12-04)
+
+
+### Reverts
+
+* Revert "Merge pull request #1416 from thomasloven/dialog-close-issue" (#1417) ([d131b8f](https://github.com/thomasloven/hass-browser_mod/commit/d131b8f6ba36761a45ffd56e8d23bc1046097383)), closes [#1416](https://github.com/thomasloven/hass-browser_mod/issues/1416) [#1417](https://github.com/thomasloven/hass-browser_mod/issues/1417)
+
+### Features
+
+* Compress Frontend scripts to reduce transfer size. Server Frontend scripts from temp location allowing Browser Mod upgrade without needed immediate Home Assistant restart. ([#1426](https://github.com/thomasloven/hass-browser_mod/issues/1426)) ([9fa651e](https://github.com/thomasloven/hass-browser_mod/commit/9fa651e969714bb8d6d57df14d7d5c18fc6fb1f2))
+
+### Bug Fixes
+
+* Closing directly nested dialog closes popup. This happens when custom cards use ha-dialog directly rather than using HA dialog manager. ([#1418](https://github.com/thomasloven/hass-browser_mod/issues/1418)) ([fb858fd](https://github.com/thomasloven/hass-browser_mod/commit/fb858fd1730375235cab82b57170c92cf2efcc28)), closes [#1415](https://github.com/thomasloven/hass-browser_mod/issues/1415)
+* **popup:** Reset `--dialog-content-padding` to initial to allow any directly nested child dialogs to get default HA dialog padding. Only applies to custom cards that host ha-dialog direct and not use HA dialog manager. ([#1419](https://github.com/thomasloven/hass-browser_mod/issues/1419)) ([5cdadec](https://github.com/thomasloven/hass-browser_mod/commit/5cdadec12e8a8f1f35c46030aab7ff6aeafcdae3))
+* Hide sidebar menu icon by injected style rather than looking for element which may not yet exist. ([#1427](https://github.com/thomasloven/hass-browser_mod/issues/1427)) ([ae218d9](https://github.com/thomasloven/hass-browser_mod/commit/ae218d9ccb50acf5cab975623d4e109cec3089d9)), closes [#1425](https://github.com/thomasloven/hass-browser_mod/issues/1425)
+* Keep camera loop running when processing a frame throws ([#1430](https://github.com/thomasloven/hass-browser_mod/issues/1430)) ([954bedd](https://github.com/thomasloven/hass-browser_mod/commit/954bedd329387c5e3911d320fda96d7179a34707)), closes [#1429](https://github.com/thomasloven/hass-browser_mod/issues/1429)
+* MIgrate progress bar to use GPU friendly transform rather than directly altering width. ([#1421](https://github.com/thomasloven/hass-browser_mod/issues/1421)) ([827d19f](https://github.com/thomasloven/hass-browser_mod/commit/827d19fcdc9c7d357f0fe31d4b17a6f5952f4859)), closes [#1420](https://github.com/thomasloven/hass-browser_mod/issues/1420)
+* Use the same URL for the Cast dashboard resource as the extra module URL ([1e12dc2](https://github.com/thomasloven/hass-browser_mod/commit/1e12dc2708f034028a217d1c266df8b9245a43a4))
+
 ## [3.5.0-beta.3](https://github.com/thomasloven/hass-browser_mod/compare/v3.5.0-beta.2...v3.5.0-beta.3) (2026-12-04)
 
 
