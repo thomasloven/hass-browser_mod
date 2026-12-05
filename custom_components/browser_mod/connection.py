@@ -87,21 +87,55 @@ async def async_setup_connection(hass):
         data = msg.get("data", {})
         if "last_seen" in data:
             del data["last_seen"]
+
+        if not connection.user.is_admin:
+            # Browser settings are executed by the browser frontend.  In
+            # particular, defaultAction can call browser_mod.javascript, so a
+            # browser must never be able to write settings for another
+            # browser.  The same applies to a lock, which controls who may
+            # subsequently change the browser record.
+            #
+            # The normal browser client re-registers the entire record when
+            # it toggles camera or go2rtc.  Discard the privileged fields
+            # instead of rejecting the request so those self-service toggles
+            # and auto-registration continue to work.
+            if store.get_browser(browserID).locked:
+                connection.send_error(
+                    msg["id"],
+                    websocket_api.ERR_UNAUTHORIZED,
+                    "Browser is locked",
+                )
+                return
+
+            data.pop("settings", None)
+            data.pop("locked", None)
+
         if BROWSER_ID in data:
             # Change ID of registered browser
             newBrowserID = data[BROWSER_ID]
             del data[BROWSER_ID]
 
-            # Copy data from old browser and delete it from store
-            if oldBrowserSettings := store.get_browser(browserID):
-                browserSettings = oldBrowserSettings.asdict()
-            await store.delete_browser(browserID)
+            # Validate and move before awaiting persistence, so another
+            # request cannot occupy the destination between those steps.
+            if not await store.rename_browser(
+                browserID, newBrowserID, data,
+                allow_overwrite=connection.user.is_admin,
+            ):
+                connection.send_error(
+                    msg["id"], websocket_api.ERR_UNAUTHORIZED,
+                    "Browser does not exist or destination ID is already in use",
+                )
+                return
 
             # Delete the old Browser device
-            deleteBrowser(hass, browserID)
+            if browserID != newBrowserID:
+                deleteBrowser(hass, browserID)
 
             # Use the new browserID from now on
             browserID = newBrowserID
+            dev = getBrowser(hass, browserID)
+            dev.update_settings(hass, store.get_browser(browserID).asdict())
+            return
 
         # Create and/or update Browser device
         dev = getBrowser(hass, browserID)
@@ -123,6 +157,12 @@ async def async_setup_connection(hass):
         """Unregister a Browser."""
         browserID = msg[BROWSER_ID]
         store = hass.data[DOMAIN][DATA_STORE]
+
+        if not connection.user.is_admin and store.get_browser(browserID).locked:
+            connection.send_error(
+                msg["id"], websocket_api.ERR_UNAUTHORIZED, "Browser is locked"
+            )
+            return
 
         deleteBrowser(hass, browserID)
         await store.delete_browser(browserID)
@@ -146,6 +186,10 @@ async def async_setup_connection(hass):
             dev = getBrowser(hass, browserID)
             dev.update(hass, msg.get("data", {}))
 
+    # Global and user settings are applied by every Browser frontend.  They
+    # can include defaultAction and overlayIcon actions, so they must be
+    # controlled on the server rather than relying on the admin-only panel.
+    @websocket_api.require_admin
     @websocket_api.websocket_command(
         {
             vol.Required("type"): WS_SETTINGS,
