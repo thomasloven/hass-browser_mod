@@ -163,6 +163,26 @@ class BrowserModStore:
         del self.data.browsers[browserID]
         await self.updated()
 
+    async def rename_browser(self, old_id, new_id, data, *, allow_overwrite):
+        """Move a browser record without yielding between validation and mutation."""
+        browsers = self.data.browsers
+        if old_id not in browsers:
+            return False
+        if new_id != old_id and new_id in browsers and not allow_overwrite:
+            return False
+
+        # Preserve the existing merge behaviour for admin renames, but make the
+        # move visible in one event-loop turn before persistence can yield.
+        settings = browsers[old_id].asdict()
+        settings.update(data)
+        if new_id != old_id:
+            del browsers[old_id]
+        destination = browsers.get(new_id, BrowserStoreData())
+        destination.__dict__.update(settings)
+        browsers[new_id] = destination
+        await self.updated()
+        return True
+
     def get_user_settings(self, name):
         return self.data.user_settings.get(name, SettingsStoreData())
 
