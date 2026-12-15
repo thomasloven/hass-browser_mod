@@ -1,0 +1,15 @@
+{
+    "config": {
+        "abort": {
+            "single_instance_allowed": "Er kan maar één exemplaar van Browser Mod worden toegevoegd."
+        },
+        "step": {
+        }
+    },
+    "issues": {
+        "default_dashboard_plugin_conflict": {
+            "title": "Conflict met de default-dashboard-plug-in",
+            "description": "De plug-in default-dashboard is gevonden. Die botst met de manier waarop Browser Mod het standaarddashboard instelt.\n\nVerwijder de plug-in default-dashboard uit je configuratie.\n\nNa het verwijderen moet je ook de instellingen van de plug-in default-dashboard opruimen om deze waarschuwing te laten verdwijnen. Zie de documentatie van Browser Mod via de knop Meer informatie hieronder."
+        }
+    }
+}
