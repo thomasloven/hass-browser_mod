@@ -43,6 +43,8 @@ data:
 
 ## Dashboard card content
 
+Custom cards used in popup content need their dashboard resources to be loaded in the browser receiving the popup. Open a dashboard in that browser after a page load before showing a popup containing a custom card; otherwise, the card may not be available. This also applies to custom cards nested inside other cards. Built-in dashboard cards do not have this requirement.
+
 ```yaml
 service: browser_mod.popup
 data:

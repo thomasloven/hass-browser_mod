@@ -4,7 +4,7 @@ import { property, state } from "lit/decorators.js";
 import { LovelaceCard, LovelaceGridOptions } from "../types";
 import { BrowserModTileCardEditor } from "./tile-card-editor";
 import structuredClone from "@ungap/structured-clone";
-import { getLovelaceRoot } from "../../helpers";
+import { getLovelaceRoot, waitForCardHelpers } from "../../helpers";
 
 export class BrowserModTileCard extends LitElement {
   @property() hass;
@@ -23,7 +23,7 @@ export class BrowserModTileCard extends LitElement {
 
   constructor() {
     super();
-    this._tileCard = window.loadCardHelpers().then((ch) => {
+    this._tileCard = waitForCardHelpers().then(() => window.loadCardHelpers()).then((ch) => {
       return ch.createCardElement({ type: "tile", entity: "sun.sun" });
     });
     this._tileCard.then((tileCard) => {
