@@ -38,20 +38,29 @@ test("loads ha-form through the button-card editor", async () => {
 
 test("loads the expansion panel through HA's grid card editor", async () => {
   const calls = [];
-  const window = {
-    loadCardHelpers: async () => ({
-      createCardElement: async (config) => {
-        calls.push(config.type);
-        return { constructor: { getConfigElement: async () => calls.push("editor") } };
-      },
-    }),
+  let releaseHelpers;
+  const helpersReady = new Promise((resolve) => { releaseHelpers = resolve; });
+  const window = {};
+  const helpers = {
+    createCardElement: async (config) => {
+      calls.push(config.type);
+      return { constructor: { getConfigElement: async () => calls.push("editor") } };
+    },
   };
   const customElements = {
     get: () => undefined,
     whenDefined: async (tag) => calls.push(tag),
   };
-  const { loadHaExpansionPanel } = loadModule("js/config_panel/load-expansion-panel.ts", { window, customElements });
-  await loadHaExpansionPanel();
+  const { loadHaExpansionPanel } = loadModule(
+    "js/config_panel/load-expansion-panel.ts",
+    { window, customElements },
+    () => ({ waitForCardHelpers: () => helpersReady }),
+  );
+  const loading = loadHaExpansionPanel();
+  assert.deepEqual(calls, []);
+  window.loadCardHelpers = async () => helpers;
+  releaseHelpers();
+  await loading;
   assert.deepEqual(calls, ["grid", "editor", "ha-expansion-panel"]);
 });
 
