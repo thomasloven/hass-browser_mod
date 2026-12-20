@@ -142,6 +142,64 @@ for (const [kind, hostTag, cardType, marker] of [
     assert.equal(listeners.size, 0);
   });
 
+  test(`${kind} clears stale entity and visibility mappings when all mappings disappear`, () => {
+    const { Card, browserMod, sendEntitiesUpdate } = setup(kind);
+    const config = {
+      type: cardType,
+      entity: "browser_entities.screen",
+      visibility: [{ condition: "state", entity: "browser_entities.screen", state: "on" }],
+    };
+    const host = makeHost(hostTag, config);
+    const card = new Card();
+    card.parentElement = { closest: (selector) => host.closest(selector) };
+    card.setConfig(config);
+    card.connectedCallback();
+    card._replaceEntities();
+    assert.equal(host.config.entity, "light.browser_screen");
+    assert.equal(card._entitiesResolved, true);
+
+    browserMod.browserEntities = {};
+    sendEntitiesUpdate();
+    assert.equal(card._entitiesResolved, false);
+    assert.equal(card._config.entity, "browser_entities.screen");
+    assert.equal(host.config.entity, "browser_entities.screen");
+    assert.equal(host.config.visibility[0].entity, "browser_entities.screen");
+
+    browserMod.browserEntities = { screen: { enabled: true, entity_id: "light.restored_screen" } };
+    sendEntitiesUpdate();
+    assert.equal(card._entitiesResolved, true);
+    assert.equal(card._config.entity, "light.restored_screen");
+    assert.equal(host.config.entity, "light.restored_screen");
+    assert.equal(host.config.visibility[0].entity, "light.restored_screen");
+    card.disconnectedCallback();
+  });
+
+  test(`${kind} clears stale mappings when an entity is disabled or removed individually`, () => {
+    const { Card, browserMod, sendEntitiesUpdate } = setup(kind);
+    const config = { type: cardType, entity: "browser_entities.screen" };
+    const host = makeHost(hostTag, config);
+    const card = new Card();
+    card.parentElement = { closest: (selector) => host.closest(selector) };
+    card.setConfig(config);
+    card.connectedCallback();
+    card._replaceEntities();
+
+    browserMod.browserEntities = {
+      screen: { enabled: false, entity_id: "light.browser_screen" },
+      camera: { enabled: true, entity_id: "camera.browser" },
+    };
+    sendEntitiesUpdate();
+    assert.equal(card._entitiesResolved, false);
+    assert.equal(host.config.entity, "browser_entities.screen");
+
+    browserMod.browserEntities = { camera: { enabled: true, entity_id: "camera.browser" } };
+    sendEntitiesUpdate();
+    assert.equal(card._entitiesResolved, false);
+    assert.equal(card._config.entity, "browser_entities.screen");
+    assert.equal(host.config.entity, "browser_entities.screen");
+    card.disconnectedCallback();
+  });
+
   test(`${kind} retains source placeholders after HA recreates a preview`, () => {
     const { Card, browserMod, sendEntitiesUpdate } = setup(kind);
     const config = {
@@ -205,12 +263,14 @@ for (const [kind, hostTag, cardType, marker] of [
     card.setConfig(config);
     card.connectedCallback();
     card._replaceEntities();
-    assert.equal(host.assignments, 0);
+    assert.equal(host.config.entity, "browser_entities.screen");
+    assert.equal(card._entitiesResolved, false);
+    assert.equal(host.assignments, 1);
     browserMod.browserEntities = { screen: { enabled: true, entity_id: "light.late_screen" } };
     sendEntitiesUpdate();
     assert.equal(host.config.entity, "light.late_screen");
     assert.equal(card._config.entity, "light.late_screen");
-    assert.equal(host.assignments, 1);
+    assert.equal(host.assignments, 2);
   });
 
   test(`${kind} editor and preview follow Browser Mod entity mapping changes`, async () => {

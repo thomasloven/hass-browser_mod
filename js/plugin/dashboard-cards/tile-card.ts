@@ -164,7 +164,7 @@ export class BrowserModTileCard extends LitElement {
   }
 
   private _replaceEntities(): void {
-    if (!this._sourceConfig || !this._haveEntities()) return;
+    if (!this._sourceConfig) return;
     const configJSON = JSON.stringify(this._sourceConfig);
     const replacedConfigJSON = configJSON.replace(
       /\b(browser_entities\.[\w.-]+)\b/g,
