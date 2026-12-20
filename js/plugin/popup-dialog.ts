@@ -9,7 +9,7 @@ import {
   selectTree,
   BROWSER_MOD_CLOSE_ANCHOR,
 } from "../helpers";
-import { loadHaForm } from "../helpers";
+import { loadHaForm, waitForCardHelpers } from "../helpers";
 import { ObjectSelectorMonitor } from "../object-selector-monitor";
 import { icon } from "./types";
 import { BrowserModPopupParams } from "./popups";
@@ -295,6 +295,7 @@ export class BrowserModPopup extends LitElement {
 
 
   async _build_card(config) {
+    await waitForCardHelpers();
     const helpers = await window.loadCardHelpers();
     const card = await helpers.createCardElement(config);
     card.hass = window.browser_mod.hass;
