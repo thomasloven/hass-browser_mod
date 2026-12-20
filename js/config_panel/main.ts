@@ -1,6 +1,7 @@
 import { LitElement, html, css } from "lit";
 import { property, state } from "lit/decorators.js";
 import { loadConfigDashboard } from "../helpers";
+import { loadHaExpansionPanel } from "./load-expansion-panel";
 
 import "./registered-browsers-card";
 import "./frontend-settings-card";
@@ -13,6 +14,7 @@ import { BrowserModRegisteredBrowsersCard } from "./registered-browsers-card";
 const bmWindow = window as any;
 
 loadConfigDashboard().then(() => {
+  loadHaExpansionPanel().catch((error) => console.error("Browser Mod: Failed to load ha-expansion-panel", error));
   class BrowserModConfigPanel extends LitElement {
     @property() hass;
     @property() narrow;
