@@ -1,0 +1,60 @@
+name: 4.0.0 Alpha Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/next'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout next
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Set alpha version
+        id: version
+        run: |
+          version="4.0.0-alpha.${GITHUB_RUN_NUMBER}"
+          if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
+            version="${version}.${GITHUB_RUN_ATTEMPT}"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          npm version "$version" --no-git-tag-version
+
+      - name: Build integration
+        run: npm run build
+
+      - name: Summarize build
+        run: |
+          printf 'Version: `%s`\n\n' "${{ steps.version.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Source commit: `%s`\n\n' "$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          printf '### Commits on next since dev\n\n' >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$(git rev-list origin/dev..HEAD)" ]; then
+            git log origin/dev..HEAD --format="- %s ([%h](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/%H))" >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf 'No commits unique to next.\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          printf '\n' >> "$GITHUB_STEP_SUMMARY"
+          printf 'Download the artifact and copy its `browser_mod` folder into Home Assistant’s `custom_components` directory.\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload integration
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser_mod-${{ steps.version.outputs.version }}
+          path: custom_components/
+          if-no-files-found: error
+          retention-days: 30
