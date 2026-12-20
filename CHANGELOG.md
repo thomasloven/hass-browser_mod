@@ -1,3 +1,10 @@
+### [3.5.1-beta.0](https://github.com/thomasloven/hass-browser_mod/compare/v3.5.0...v3.5.1-beta.0) (2026-12-20)
+
+
+### 📔 Documentation
+
+* Add Dutch (nl) translation ([#1439](https://github.com/thomasloven/hass-browser_mod/issues/1439)) ([e06ff40](https://github.com/thomasloven/hass-browser_mod/commit/e06ff406e6b1f9cdff55e5c91ae8a26d326c7db5))
+
 ## [3.5.0](https://github.com/thomasloven/hass-browser_mod/compare/v3.4.2...v3.5.0) (2026-12-04)
 
 ### Features
