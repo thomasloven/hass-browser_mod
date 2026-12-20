@@ -4,7 +4,7 @@ import { property, state } from "lit/decorators.js";
 import structuredClone from "@ungap/structured-clone";
 import { BrowserModBadgeEditor } from "./badge-editor";
 import { getLovelaceRoot, waitForCardHelpers } from "../../helpers";
-import { updateHostConfig } from "./host-config";
+import { getSourceConfig, updateHostConfig } from "./host-config";
 
 export class BrowserModBadge extends LitElement {
   @property() hass;
@@ -66,7 +66,7 @@ export class BrowserModBadge extends LitElement {
     // HA forwards our resolved config back to this element; a recreated preview
     // still needs to accept it as its initial config.
     if (config.browser_mod_badge && this._sourceConfig) return;
-    this._sourceConfig = structuredClone(config);
+    this._sourceConfig = structuredClone(getSourceConfig(config));
     delete this._sourceConfig.type;
     delete this._sourceConfig.browser_mod_badge;
     this._config = structuredClone(this._sourceConfig);
@@ -120,7 +120,7 @@ export class BrowserModBadge extends LitElement {
     );
     this._entitiesResolved = !replacedConfigJSON.includes("browser_entities.");
     this._config = JSON.parse(replacedConfigJSON);
-    updateHostConfig(this, "hui-badge", "custom:browser-mod-badge", "browser_mod_badge", this._config);
+    updateHostConfig(this, "hui-badge", "custom:browser-mod-badge", "browser_mod_badge", this._config, this._sourceConfig);
   }
 
   private _handleErrorClick() {

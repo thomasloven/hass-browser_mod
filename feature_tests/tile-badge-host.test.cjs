@@ -142,6 +142,48 @@ for (const [kind, hostTag, cardType, marker] of [
     assert.equal(listeners.size, 0);
   });
 
+  test(`${kind} retains source placeholders after HA recreates a preview`, () => {
+    const { Card, browserMod, sendEntitiesUpdate } = setup(kind);
+    const config = {
+      type: cardType,
+      entity: "browser_entities.screen",
+      visibility: [{ condition: "state", entity: "browser_entities.screen", state: "on" }],
+    };
+    const host = makeHost(hostTag, config);
+    const overlay = { closest: (selector) => host.closest(selector) };
+    const original = new Card();
+    original.preview = true;
+    original.parentElement = overlay;
+    original.setConfig(config);
+    original.connectedCallback();
+    original._replaceEntities();
+    original.disconnectedCallback();
+
+    const recreated = new Card();
+    recreated.preview = true;
+    recreated.parentElement = overlay;
+    recreated.setConfig(host.config);
+    recreated.connectedCallback();
+    recreated._replaceEntities();
+    browserMod.browserEntities = { screen: { enabled: true, entity_id: "light.new_screen" } };
+    sendEntitiesUpdate();
+    assert.equal(recreated._config.entity, "light.new_screen");
+    assert.equal(host.config.entity, "light.new_screen");
+    assert.equal(host.config.visibility[0].entity, "light.new_screen");
+    recreated.disconnectedCallback();
+
+    const recreatedAgain = new Card();
+    recreatedAgain.parentElement = overlay;
+    recreatedAgain.setConfig(host.config);
+    recreatedAgain.connectedCallback();
+    recreatedAgain._replaceEntities();
+    browserMod.browserEntities = { screen: { enabled: true, entity_id: "light.third_screen" } };
+    sendEntitiesUpdate();
+    assert.equal(recreatedAgain._config.entity, "light.third_screen");
+    assert.equal(host.config.visibility[0].entity, "light.third_screen");
+    recreatedAgain.disconnectedCallback();
+  });
+
   test(`${kind} leaves an unrelated HA wrapper unchanged`, () => {
     const { Card } = setup(kind);
     const host = makeHost(hostTag, { type: "custom:other-card" });

@@ -5,7 +5,7 @@ import { LovelaceCard, LovelaceGridOptions } from "../types";
 import { BrowserModTileCardEditor } from "./tile-card-editor";
 import structuredClone from "@ungap/structured-clone";
 import { getLovelaceRoot, waitForCardHelpers } from "../../helpers";
-import { updateHostConfig } from "./host-config";
+import { getSourceConfig, updateHostConfig } from "./host-config";
 
 export class BrowserModTileCard extends LitElement {
   @property() hass;
@@ -67,7 +67,7 @@ export class BrowserModTileCard extends LitElement {
     // HA forwards our resolved config back to this element; a recreated preview
     // still needs to accept it as its initial config.
     if ((config.browser_mod_tile_card || config.browser_mod_tile) && this._sourceConfig) return;
-    this._sourceConfig = structuredClone(config);
+    this._sourceConfig = structuredClone(getSourceConfig(config));
     delete this._sourceConfig.type;
     delete this._sourceConfig.browser_mod_tile_card;
     delete this._sourceConfig.browser_mod_tile;
@@ -174,7 +174,7 @@ export class BrowserModTileCard extends LitElement {
     );
     this._entitiesResolved = !replacedConfigJSON.includes("browser_entities.");
     this._config = JSON.parse(replacedConfigJSON);
-    updateHostConfig(this, "hui-card", "custom:browser-mod-tile-card", "browser_mod_tile_card", this._config);
+    updateHostConfig(this, "hui-card", "custom:browser-mod-tile-card", "browser_mod_tile_card", this._config, this._sourceConfig);
   }
 
   private _handleErrorClick() {
