@@ -46,14 +46,20 @@ function setup(cardKind) {
   const hostConfig = loadModule("js/plugin/dashboard-cards/host-config.ts", {}, () => helpers);
   const modules = {
     lit: { LitElement, html() {}, css() {}, nothing: undefined },
-    "lit/decorators.js": { property: () => () => {}, state: () => () => {} },
+    "lit/decorators.js": { property: () => () => {}, state: () => () => {}, queryAsync: () => () => {} },
     "../../helpers": helpers,
     "./host-config": hostConfig,
     "@ungap/structured-clone": structuredClone,
   };
+  const editorExports = loadModule(
+    `js/plugin/dashboard-cards/${cardKind}-editor.ts`,
+    { window, document: {} },
+    (name) => modules[name] || {},
+  );
   const exports = loadModule(`js/plugin/dashboard-cards/${cardKind}.ts`, { window, document: {} }, (name) => modules[name] || {});
   return {
     Card: cardKind === "tile-card" ? exports.BrowserModTileCard : exports.BrowserModBadge,
+    Editor: cardKind === "tile-card" ? editorExports.BrowserModTileCardEditor : editorExports.BrowserModBadgeEditor,
     browserMod,
     listeners,
     sendEntitiesUpdate: () => { for (const callback of listeners) callback(); },
@@ -163,5 +169,45 @@ for (const [kind, hostTag, cardType, marker] of [
     assert.equal(host.config.entity, "light.late_screen");
     assert.equal(card._config.entity, "light.late_screen");
     assert.equal(host.assignments, 1);
+  });
+
+  test(`${kind} editor and preview follow Browser Mod entity mapping changes`, async () => {
+    const { Card, Editor, browserMod, listeners, sendEntitiesUpdate } = setup(kind);
+    const config = { type: cardType, entity: "browser_entities.screen", extra_option: "keep me" };
+    const host = makeHost(hostTag, config);
+    const preview = new Card();
+    preview.preview = true;
+    preview.parentElement = { closest: (selector) => host.closest(selector) };
+    preview.setConfig(config);
+    preview.connectedCallback();
+    preview._replaceEntities();
+
+    const editor = new Editor();
+    const nativeEditor = {};
+    const editorProperty = kind === "tile-card" ? "_tileCardEditor" : "_badgeEditor";
+    const entitiesProperty = kind === "tile-card" ? "_tileCardEntities" : "_badgeEntities";
+    editor[editorProperty] = Promise.resolve(nativeEditor);
+    editor.setConfig(config);
+    editor.connectedCallback();
+    editor.willUpdate(new Map([["_config", undefined]]));
+    await Promise.resolve();
+    assert.equal(nativeEditor._config.entity, "light.browser_screen");
+
+    browserMod.browserEntities = {
+      screen: { enabled: true, entity_id: "light.new_screen" },
+      camera: { enabled: true, entity_id: "camera.browser" },
+    };
+    sendEntitiesUpdate();
+    editor.willUpdate(new Map([[entitiesProperty, {}]]));
+    await Promise.resolve();
+    assert.equal(editor[entitiesProperty].camera.entity_id, "camera.browser");
+    assert.equal(nativeEditor._config.entity, "light.new_screen");
+    assert.equal(nativeEditor._config.extra_option, "keep me");
+    assert.equal(editor._config.entity, "browser_entities.screen");
+    assert.equal(host.config.entity, "light.new_screen");
+
+    editor.disconnectedCallback();
+    preview.disconnectedCallback();
+    assert.equal(listeners.size, 0);
   });
 }
