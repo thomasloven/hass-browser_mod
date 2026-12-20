@@ -240,6 +240,8 @@ data:
 
 Display a popup dialog. You can use a `custom:popup-card` as a template and optionally override parameters, or start from scratch specifying `content` and parameters. To display plaintext, HTML or a form, you need to use `content` as these are not avaulable using a `custom:popup-card`.
 
+For custom cards in popup content, see the [dashboard resource loading note](popups.md#dashboard-card-content).
+
 ```yaml
 service: browser_mod.popup
 data:

@@ -3,7 +3,7 @@ import { until } from 'lit/directives/until.js';
 import { property, state } from "lit/decorators.js";
 import structuredClone from "@ungap/structured-clone";
 import { BrowserModBadgeEditor } from "./badge-editor";
-import { getLovelaceRoot } from "../../helpers";
+import { getLovelaceRoot, waitForCardHelpers } from "../../helpers";
 
 export class BrowserModBadge extends LitElement {
   @property() hass;
@@ -22,7 +22,7 @@ export class BrowserModBadge extends LitElement {
 
   constructor() {
     super();
-    this._badge = window.loadCardHelpers().then((ch) => {
+    this._badge = waitForCardHelpers().then(() => window.loadCardHelpers()).then((ch) => {
       return ch.createBadgeElement({ type: "entity", entity: "sun.sun" });
     });
     this._badge.then((badge) => {

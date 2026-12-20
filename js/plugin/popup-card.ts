@@ -2,7 +2,7 @@ import { LitElement, html, css } from "lit";
 import { property, state } from "lit/decorators.js";
 
 import "./popup-card-editor";
-import { getLovelaceRoot, loadHaDialog } from "../helpers";
+import { getLovelaceRoot, loadHaDialog, waitForCardHelpers } from "../helpers";
 import { repeat } from "lit/directives/repeat.js";
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { icon } from "./types";
@@ -31,6 +31,7 @@ class PopupCard extends LitElement {
   setConfig(config) {
     this._config = config;
     (async () => {
+      await waitForCardHelpers();
       const ch = await window.loadCardHelpers();
       this._element = await ch.createCardElement(config.card);
       this._element.hass = this.hass;
