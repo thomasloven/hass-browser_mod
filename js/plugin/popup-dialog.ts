@@ -11,6 +11,7 @@ import {
 } from "../helpers";
 import { loadHaForm, waitForCardHelpers } from "../helpers";
 import { ObjectSelectorMonitor } from "../object-selector-monitor";
+import { PopupCardHass } from "./popup-card-hass";
 import { icon } from "./types";
 import { BrowserModPopupParams } from "./popups";
 import structuredClone from "@ungap/structured-clone";
@@ -58,17 +59,25 @@ export class BrowserModPopup extends LitElement {
   _styleSequence: string[];
   _styleSequenceIndex: number;
   _expectingCloseEvent: boolean;
+  private _cardHass = new PopupCardHass(this);
 
   connectedCallback() {
     super.connectedCallback();
+    this._cardHass.connected();
     this._objectSelectorMonitor = new ObjectSelectorMonitor(
       this,
       (value: boolean) => { this._formDataValid = value }
     );
   }
 
+  disconnectedCallback() {
+    this._cardHass.disconnected();
+    super.disconnectedCallback();
+  }
+
   updated(_changedProperties: PropertyValues): void {
     super.updated(_changedProperties);
+    if (_changedProperties.has("hass")) this._cardHass.setHass(this.hass);
     if (_changedProperties.has("_styleAttributes")) {
       Object.keys(this._styleAttributes).forEach((key) => {
         if (this._styleAttributes[key]) {
@@ -99,6 +108,8 @@ export class BrowserModPopup extends LitElement {
     }
     if (!this.open) return true;
     this.open = false;
+    this._cardHass.setOpen(false);
+    this._cardHass.setCard(undefined, false);
     this._objectSelectorMonitor.stopMonitoring();
     this.card?.remove?.();
     this.card = undefined;
@@ -145,6 +156,7 @@ export class BrowserModPopup extends LitElement {
 
   openDialog() {
     this.open = true;
+    this._cardHass.setOpen(true);
     this._expectingCloseEvent = false;
     this.updateComplete.then(async () => {
       if (this.adaptive && this.adaptive_force_bottom_sheet) {
@@ -298,8 +310,8 @@ export class BrowserModPopup extends LitElement {
     await waitForCardHelpers();
     const helpers = await window.loadCardHelpers();
     const card = await helpers.createCardElement(config);
-    card.hass = window.browser_mod.hass;
-    provideHass(card);
+    this._cardHass.setHass(this.hass ?? window.browser_mod.hass);
+    this._cardHass.setCard(card, config.type?.startsWith("custom:") ?? false);
     this.content = card;
     if (!customElements.get(card.localName)) {
       customElements.whenDefined(card.localName).then(() => {
