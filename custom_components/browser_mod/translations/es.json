@@ -1,0 +1,14 @@
+{
+  "config": {
+    "abort": {
+      "single_instance_allowed": "Solo se puede añadir una instancia de Browser Mod."
+    },
+    "step": {}
+  },
+  "issues": {
+    "default_dashboard_plugin_conflict": {
+      "title": "Conflicto con el plugin default-dashboard",
+      "description": "Se ha detectado el plugin default-dashboard, que entra en conflicto con el funcionamiento del panel predeterminado de Browser Mod.\n\nElimina el plugin default-dashboard de tu configuración.\n\nDespués de eliminar el plugin default-dashboard, tendrás que limpiar sus ajustes para que desaparezca este aviso. Consulta la documentación de Browser Mod con el botón Más información que aparece abajo."
+    }
+  }
+}
