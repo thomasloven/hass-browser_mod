@@ -26,10 +26,6 @@ export class BrowserModTileCard extends LitElement {
     this._tileCard = waitForCardHelpers().then(() => window.loadCardHelpers()).then((ch) => {
       return ch.createCardElement({ type: "tile", entity: "sun.sun" });
     });
-    this._tileCard.then((tileCard) => {
-      // Force load of tile card editor
-      tileCard.constructor.getConfigElement();
-    });
     this._entitiesResolved = false;
   }
 
