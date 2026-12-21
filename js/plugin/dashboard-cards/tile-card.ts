@@ -5,6 +5,7 @@ import { LovelaceCard, LovelaceGridOptions } from "../types";
 import { BrowserModTileCardEditor } from "./tile-card-editor";
 import structuredClone from "@ungap/structured-clone";
 import { getLovelaceRoot, waitForCardHelpers } from "../../helpers";
+import { getSourceConfig, updateHostConfig } from "./host-config";
 
 export class BrowserModTileCard extends LitElement {
   @property() hass;
@@ -14,7 +15,9 @@ export class BrowserModTileCard extends LitElement {
   @state() _tileCardEntities;
 
   private _tileCard : Promise<any>;
+  private _sourceConfig;
   private _entitiesResolved: boolean;
+  private _lastGridRows?: number;
   private _privilegedUser: boolean = false;
   private _entitiesUpdateHandler = () => {
     this._tileCardEntities = window.browser_mod?.browserEntities || {};
@@ -43,7 +46,7 @@ export class BrowserModTileCard extends LitElement {
     super.connectedCallback();
 
     this._tileCardEntities = window.browser_mod?.browserEntities || {};
-    this.addEventListener("browser-mod-entities-update", this._entitiesUpdateHandler);
+    window.browser_mod?.addEventListener("browser-mod-entities-update", this._entitiesUpdateHandler);
     getLovelaceRoot(document).then((lovelace) => {
       const currentUser = window.browser_mod?.user;
       const dashboardPrivilegedUsers = lovelace?.config?.browser_mod?.privileged_users ?? [];
@@ -54,14 +57,18 @@ export class BrowserModTileCard extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.removeEventListener("browser-mod-entities-update", this._entitiesUpdateHandler);
+    window.browser_mod?.removeEventListener("browser-mod-entities-update", this._entitiesUpdateHandler);
   }
 
   setConfig(config): void {
-    // If config is out updated config then ignore
-    if (config.browser_mod_tile) return;
-    this._config = structuredClone(config);
-    delete this._config.type;
+    // HA forwards our resolved config back to this element; a recreated preview
+    // still needs to accept it as its initial config.
+    if ((config.browser_mod_tile_card || config.browser_mod_tile) && this._sourceConfig) return;
+    this._sourceConfig = structuredClone(getSourceConfig(config));
+    delete this._sourceConfig.type;
+    delete this._sourceConfig.browser_mod_tile_card;
+    delete this._sourceConfig.browser_mod_tile;
+    this._config = structuredClone(this._sourceConfig);
   }
 
   // getCardSize is called early so we use a copy from Frontend code
@@ -101,6 +108,7 @@ export class BrowserModTileCard extends LitElement {
         rows = Math.max(2, rows);
       }
     }
+    this._lastGridRows = rows;
     return {
       columns,
       rows,
@@ -154,8 +162,8 @@ export class BrowserModTileCard extends LitElement {
   }
 
   private _replaceEntities(): void {
-    if (!this._config || !this._haveEntities()) return;
-    const configJSON = JSON.stringify(this._config);
+    if (!this._sourceConfig) return;
+    const configJSON = JSON.stringify(this._sourceConfig);
     const replacedConfigJSON = configJSON.replace(
       /\b(browser_entities\.[\w.-]+)\b/g,
       (match) => {
@@ -164,8 +172,12 @@ export class BrowserModTileCard extends LitElement {
     );
     this._entitiesResolved = !replacedConfigJSON.includes("browser_entities.");
     this._config = JSON.parse(replacedConfigJSON);
-    if (this.parentElement && (this.parentElement as any).config?.browser_mod_tile_card !== true) {
-      (this.parentElement as any).config = { ...this._config, browser_mod_tile_card: true, type: "custom:browser-mod-tile-card" };
+    updateHostConfig(this, "hui-card", "custom:browser-mod-tile-card", "browser_mod_tile_card", this._config, this._sourceConfig);
+    // The preview can be measured while its entity is still unresolved.
+    // Ask HA to measure again when resolving it changes the row count.
+    const previousRows = this._lastGridRows;
+    if (previousRows !== undefined && this.getGridOptions().rows !== previousRows) {
+      this.dispatchEvent(new Event("card-updated", { bubbles: true, composed: true }));
     }
   }
 

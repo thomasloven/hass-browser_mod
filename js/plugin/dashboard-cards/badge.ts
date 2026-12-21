@@ -4,6 +4,7 @@ import { property, state } from "lit/decorators.js";
 import structuredClone from "@ungap/structured-clone";
 import { BrowserModBadgeEditor } from "./badge-editor";
 import { getLovelaceRoot, waitForCardHelpers } from "../../helpers";
+import { getSourceConfig, updateHostConfig } from "./host-config";
 
 export class BrowserModBadge extends LitElement {
   @property() hass;
@@ -13,6 +14,7 @@ export class BrowserModBadge extends LitElement {
   @state() _badgeEntities;
 
   private _badge : Promise<any>;
+  private _sourceConfig;
   private _entitiesResolved: boolean;
   private _privilegedUser: boolean = false;
   private _entitiesUpdateHandler = () => {
@@ -42,7 +44,7 @@ export class BrowserModBadge extends LitElement {
     super.connectedCallback();
 
     this._badgeEntities = window.browser_mod?.browserEntities || {};
-    this.addEventListener("browser-mod-entities-update", this._entitiesUpdateHandler);
+    window.browser_mod?.addEventListener("browser-mod-entities-update", this._entitiesUpdateHandler);
     getLovelaceRoot(document).then((lovelace) => {
       const currentUser = window.browser_mod?.user;
       const dashboardPrivilegedUsers = lovelace?.config?.browser_mod?.privileged_users ?? [];
@@ -53,14 +55,17 @@ export class BrowserModBadge extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.removeEventListener("browser-mod-entities-update", this._entitiesUpdateHandler);
+    window.browser_mod?.removeEventListener("browser-mod-entities-update", this._entitiesUpdateHandler);
   }
   
   setConfig(config): void {
-    // If config is out updated config then ignore
-    if (config.browser_mod_badge) return;
-    this._config = structuredClone(config);
-    delete this._config.type;
+    // HA forwards our resolved config back to this element; a recreated preview
+    // still needs to accept it as its initial config.
+    if (config.browser_mod_badge && this._sourceConfig) return;
+    this._sourceConfig = structuredClone(getSourceConfig(config));
+    delete this._sourceConfig.type;
+    delete this._sourceConfig.browser_mod_badge;
+    this._config = structuredClone(this._sourceConfig);
   }
 
   protected willUpdate(changedProperties: PropertyValues): void {
@@ -101,8 +106,8 @@ export class BrowserModBadge extends LitElement {
   }
 
   private _replaceEntities(): void {
-    if (!this._config || !this._haveEntities()) return;
-    const configJSON = JSON.stringify(this._config);
+    if (!this._sourceConfig) return;
+    const configJSON = JSON.stringify(this._sourceConfig);
     const replacedConfigJSON = configJSON.replace(
       /\b(browser_entities\.[\w.-]+)\b/g,
       (match) => {
@@ -111,9 +116,7 @@ export class BrowserModBadge extends LitElement {
     );
     this._entitiesResolved = !replacedConfigJSON.includes("browser_entities.");
     this._config = JSON.parse(replacedConfigJSON);
-    if (this.parentElement && (this.parentElement as any).config?.browser_mod_badge !== true) {
-      (this.parentElement as any).config = { ...this._config, browser_mod_badge: true, type: "custom:browser-mod-badge" };
-    }
+    updateHostConfig(this, "hui-badge", "custom:browser-mod-badge", "browser_mod_badge", this._config, this._sourceConfig);
   }
 
   private _handleErrorClick() {

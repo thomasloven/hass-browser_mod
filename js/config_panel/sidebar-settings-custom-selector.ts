@@ -1,5 +1,7 @@
 import { LitElement } from "lit";
-import { selectTree, provideHass, hass_base_el, frontendSettingsAdaptiveDialogStyle } from "../helpers";
+import { selectTree, hass_base_el, frontendSettingsAdaptiveDialogStyle } from "../helpers";
+
+let sidebarDialogSequence = 0;
 
 export class SidebarSettingsCustomSelector {
   _element: LitElement;
@@ -68,7 +70,10 @@ export class SidebarSettingsCustomSelector {
     this._dialogEditSidebar = document.createElement("dialog-edit-sidebar");
     const base = await hass_base_el();
     if (base && this._dialogEditSidebar) {
-      await provideHass(this._dialogEditSidebar);
+      // HA loads the current user's sidebar data when this dialog opens. This
+      // instance edits Browser Mod settings instead, so keep its initial values.
+      this._dialogEditSidebar._getData = () => {};
+      this._dialogEditSidebar._save = () => this.saveSettings();
       this._dialogEditSidebar._order = JSON.parse(this.order);
       this._dialogEditSidebar._hidden = JSON.parse(this.hidden);
       this._dialogEditSidebar._initDirtyTracking?.(
@@ -78,37 +83,30 @@ export class SidebarSettingsCustomSelector {
       base.shadowRoot.appendChild(this._dialogEditSidebar);
       this._dialogEditSidebar._open = true;
       this._dialogEditSidebar.focus();
-      window.addEventListener("popstate", async (ev) => {
-        const sidebarSettingsCustomSelectorState = ev.state?.sidebarSettingsCustomSelector;
-        if (sidebarSettingsCustomSelectorState) {
-          if (!sidebarSettingsCustomSelectorState.open) {
-            if (this._dialogEditSidebar?._open)
-              await this._dialogEditSidebar.closeDialog();
-          }
+      const dialog = this._dialogEditSidebar;
+      const dialogId = `${Date.now()}-${++sidebarDialogSequence}`;
+      const dialogUrl = window.location.href;
+      const onPopState = async (ev) => {
+        if (ev.state?.sidebarSettingsCustomSelector?.id !== dialogId && dialog._open) {
+          await dialog.closeDialog();
         }
-      });
-      if (history.state?.sidebarSettingsCustomSelector === undefined) {
-        history.replaceState(
-          {
-            sidebarSettingsCustomSelector: {
-              open: false,
-            },
-          },
-          ""
-        );
-      }
+      };
+      window.addEventListener("popstate", onPopState);
       history.pushState(
         {
-          sidebarSettingsCustomSelector: {
-            open: true,
-          },
+          ...history.state,
+          sidebarSettingsCustomSelector: { id: dialogId },
         },
         ""
       );
-      this._dialogEditSidebar.addEventListener("dialog-closed", (ev) => {
-        if (ev.detail?.dialog == "dialog-edit-sidebar" && this._dialogEditSidebar) {
-          this._dialogEditSidebar.remove();
-          this._dialogEditSidebar = undefined;
+      dialog.addEventListener("dialog-closed", (ev) => {
+        if (ev.detail?.dialog == "dialog-edit-sidebar") {
+          window.removeEventListener("popstate", onPopState);
+          dialog.remove();
+          if (this._dialogEditSidebar === dialog) this._dialogEditSidebar = undefined;
+          if (history.state?.sidebarSettingsCustomSelector?.id === dialogId && window.location.href === dialogUrl) {
+            history.back();
+          }
         }
       });
     }
@@ -161,32 +159,6 @@ export class SidebarSettingsCustomSelector {
     }
   }
 
-  async setupSaveHandler() {
-    if (!this._dialogEditSidebar) return;
-    let haDialog;
-    let cnt = 0;
-    while (!haDialog && cnt++ < 5) {
-      haDialog = this._dialogEditSidebar.shadowRoot.querySelector("ha-dialog");
-      if (!haDialog) {
-        await new Promise((resolve) => setTimeout(resolve, 500));
-      }
-    }
-    await haDialog?.updateComplete;
-    const haButtonSave = this._dialogEditSidebar.shadowRoot.querySelector(
-        'ha-dialog > ha-dialog-footer > ha-button[slot="primaryAction"]');   
-    if (haButtonSave) {
-      const buttonSave = haButtonSave.shadowRoot.querySelector("button");
-      if (buttonSave) {
-        buttonSave.addEventListener("click", (ev) => {
-          ev.stopImmediatePropagation();
-          ev.stopPropagation();
-          ev.preventDefault();
-          this._dialogEditSidebar.dispatchEvent(new CustomEvent("sidebar-settings-save"));
-        });
-      }
-    } 
-  }
-
   async saveSettings() {
     if (!this._dialogEditSidebar) return;
 
@@ -220,9 +192,5 @@ export class SidebarSettingsCustomSelector {
 
     await this.setupDialog();
     await this.customiseDialog();
-    await this.setupSaveHandler();
-    this._dialogEditSidebar.addEventListener("sidebar-settings-save", async () => {
-        this.saveSettings();
-    });
   }
 }
