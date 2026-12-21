@@ -26,12 +26,12 @@ export class BrowserModBadgeEditor extends LitElement {
     super.connectedCallback();
 
     this._badgeEntities = window.browser_mod?.browserEntities || {};
-    this.addEventListener("browser-mod-entities-update", this._entitiesUpdateHandler);
+    window.browser_mod?.addEventListener("browser-mod-entities-update", this._entitiesUpdateHandler);
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.removeEventListener("browser-mod-entities-update", this._entitiesUpdateHandler);
+    window.browser_mod?.removeEventListener("browser-mod-entities-update", this._entitiesUpdateHandler);
   }
   
   setConfig(config): void {
@@ -56,8 +56,9 @@ export class BrowserModBadgeEditor extends LitElement {
   }
 
   protected willUpdate(_changedProperties: PropertyValues): void {
-    if (_changedProperties.has("_config")) {
+    if (this._config && (_changedProperties.has("_config") || _changedProperties.has("_badgeEntities"))) {
       this._badgeEditor?.then((editor) => {
+        if (!editor || !this._config) return;
         this._badgeConfig = { 
           ...this._config,
           entity: this._getEntity(this._config.entity)

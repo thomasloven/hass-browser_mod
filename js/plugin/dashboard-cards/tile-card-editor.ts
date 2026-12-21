@@ -19,12 +19,12 @@ export class BrowserModTileCardEditor extends LitElement {
     super.connectedCallback();
 
     this._tileCardEntities = window.browser_mod?.browserEntities || {};
-    this.addEventListener("browser-mod-entities-update", this._entitiesUpdateHandler);
+    window.browser_mod?.addEventListener("browser-mod-entities-update", this._entitiesUpdateHandler);
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.removeEventListener("browser-mod-entities-update", this._entitiesUpdateHandler);
+    window.browser_mod?.removeEventListener("browser-mod-entities-update", this._entitiesUpdateHandler);
   }
   
   setConfig(config): void {
@@ -49,8 +49,9 @@ export class BrowserModTileCardEditor extends LitElement {
   }
 
   protected willUpdate(_changedProperties: PropertyValues): void {
-    if (_changedProperties.has("_config")) {
+    if (this._config && (_changedProperties.has("_config") || _changedProperties.has("_tileCardEntities"))) {
       this._tileCardEditor?.then((editor) => {
+        if (!editor || !this._config) return;
         this._tileCardConfig = { 
           ...this._config, 
           entity: this._getEntity(this._config.entity)
