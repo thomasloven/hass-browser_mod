@@ -1,6 +1,8 @@
 import { LitElement } from "lit";
 import { selectTree, hass_base_el, frontendSettingsAdaptiveDialogStyle } from "../helpers";
 
+let sidebarDialogSequence = 0;
+
 export class SidebarSettingsCustomSelector {
   _element: LitElement;
   _dialogAvailable: boolean;
@@ -82,30 +84,18 @@ export class SidebarSettingsCustomSelector {
       this._dialogEditSidebar._open = true;
       this._dialogEditSidebar.focus();
       const dialog = this._dialogEditSidebar;
+      const dialogId = `${Date.now()}-${++sidebarDialogSequence}`;
+      const dialogUrl = window.location.href;
       const onPopState = async (ev) => {
-        const sidebarSettingsCustomSelectorState = ev.state?.sidebarSettingsCustomSelector;
-        if (sidebarSettingsCustomSelectorState) {
-          if (!sidebarSettingsCustomSelectorState.open) {
-            if (dialog._open) await dialog.closeDialog();
-          }
+        if (ev.state?.sidebarSettingsCustomSelector?.id !== dialogId && dialog._open) {
+          await dialog.closeDialog();
         }
       };
       window.addEventListener("popstate", onPopState);
-      if (history.state?.sidebarSettingsCustomSelector === undefined) {
-        history.replaceState(
-          {
-            sidebarSettingsCustomSelector: {
-              open: false,
-            },
-          },
-          ""
-        );
-      }
       history.pushState(
         {
-          sidebarSettingsCustomSelector: {
-            open: true,
-          },
+          ...history.state,
+          sidebarSettingsCustomSelector: { id: dialogId },
         },
         ""
       );
@@ -114,6 +104,9 @@ export class SidebarSettingsCustomSelector {
           window.removeEventListener("popstate", onPopState);
           dialog.remove();
           if (this._dialogEditSidebar === dialog) this._dialogEditSidebar = undefined;
+          if (history.state?.sidebarSettingsCustomSelector?.id === dialogId && window.location.href === dialogUrl) {
+            history.back();
+          }
         }
       });
     }

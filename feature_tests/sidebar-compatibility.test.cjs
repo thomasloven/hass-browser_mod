@@ -138,6 +138,7 @@ test("Browser Mod's sidebar editor keeps its selected settings when HA opens it"
   const base = { shadowRoot: { appendChild(element) { assert.equal(element, dialog); } } };
   const listeners = new Map();
   const window = {
+    location: { href: "https://ha.example/browser-mod-config" },
     browser_mod: {
       getSetting: (key) => ({ global: key === "sidebarPanelOrder" ? '["lovelace"]' : '["history"]' }),
       setSetting: (...args) => saved.push(args),
@@ -145,7 +146,7 @@ test("Browser Mod's sidebar editor keeps its selected settings when HA opens it"
     addEventListener: (name, callback) => listeners.set(name, callback),
     removeEventListener: (name, callback) => { if (listeners.get(name) === callback) listeners.delete(name); },
   };
-  const history = { state: {}, replaceState() {}, pushState() {} };
+  const history = { state: {}, pushState(state) { this.state = state; }, back() {} };
   const helpers = { hass_base_el: async () => base };
   const { SidebarSettingsCustomSelector } = loadModule("js/config_panel/sidebar-settings-custom-selector.ts", {
     window,
@@ -170,4 +171,82 @@ test("Browser Mod's sidebar editor keeps its selected settings when HA opens it"
   events.get("dialog-closed")({ detail: { dialog: "dialog-edit-sidebar" } });
   assert.equal(removed, true);
   assert.equal(listeners.has("popstate"), false);
+});
+
+function sidebarDialogHistory() {
+  const listeners = new Map();
+  const dialogEvents = new Map();
+  const entries = [{ state: { from: "/config", other: "preserved" }, url: "https://ha.example/browser-mod-config" }];
+  let index = 0;
+  let backCalls = 0;
+  const window = {
+    location: { href: entries[0].url },
+    browser_mod: { getSetting: () => ({ global: "[]" }) },
+    addEventListener: (name, fn) => listeners.set(name, fn),
+    removeEventListener: (name, fn) => { if (listeners.get(name) === fn) listeners.delete(name); },
+  };
+  const history = {
+    get state() { return entries[index].state; },
+    pushState(state, _title, url) {
+      entries.splice(index + 1);
+      entries.push({ state, url: url || window.location.href });
+      index++;
+      window.location.href = entries[index].url;
+    },
+    back() {
+      backCalls++;
+      if (index === 0) return;
+      index--;
+      window.location.href = entries[index].url;
+      listeners.get("popstate")?.({ state: this.state });
+    },
+  };
+  const dialog = {
+    _open: false,
+    focus() {},
+    remove() {},
+    closeDialog() {
+      this._open = false;
+      dialogEvents.get("dialog-closed")?.({ detail: { dialog: "dialog-edit-sidebar" } });
+    },
+    addEventListener: (name, fn) => dialogEvents.set(name, fn),
+  };
+  const helpers = { hass_base_el: async () => ({ shadowRoot: { appendChild() {} } }) };
+  const { SidebarSettingsCustomSelector } = loadModule("js/config_panel/sidebar-settings-custom-selector.ts", {
+    window, history, document: { createElement: () => dialog }, customElements: { get: () => class {} },
+  }, (name) => name === "../helpers" ? helpers : {});
+  const selector = new SidebarSettingsCustomSelector({});
+  selector._type = "global";
+  return { selector, dialog, history, listeners, get index() { return index; }, get backCalls() { return backCalls; } };
+}
+
+test("sidebar dialog preserves the page history and removes its entry when closed", async () => {
+  const fixture = sidebarDialogHistory();
+  await fixture.selector.setupDialog();
+  assert.equal(fixture.history.state.from, "/config");
+  assert.equal(fixture.history.state.other, "preserved");
+  fixture.dialog.closeDialog();
+  assert.equal(fixture.index, 0);
+  assert.equal(fixture.backCalls, 1);
+  assert.equal(fixture.history.state.from, "/config");
+  assert.equal(fixture.listeners.has("popstate"), false);
+});
+
+test("browser back closes the sidebar dialog without navigating twice", async () => {
+  const fixture = sidebarDialogHistory();
+  await fixture.selector.setupDialog();
+  fixture.history.back();
+  assert.equal(fixture.dialog._open, false);
+  assert.equal(fixture.index, 0);
+  assert.equal(fixture.backCalls, 1);
+  assert.equal(fixture.history.state.from, "/config");
+});
+
+test("closing the dialog after navigating elsewhere does not change the new page", async () => {
+  const fixture = sidebarDialogHistory();
+  await fixture.selector.setupDialog();
+  fixture.history.pushState({ from: "/browser-mod-config" }, "", "https://ha.example/config");
+  fixture.dialog.closeDialog();
+  assert.equal(fixture.index, 2);
+  assert.equal(fixture.backCalls, 0);
 });
