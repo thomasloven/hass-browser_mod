@@ -25,6 +25,7 @@ export const AutoSettingsMixin = (SuperClass) => {
     __currentTitle = undefined;
     _overlayIcon: OverlayIcon = undefined;
     _overlayIconSetupPromise: Promise<void> = undefined;
+    private _sidebarUpdateGeneration = 0;
 
     @runOnce()
     async runHideHeader() {
@@ -553,25 +554,29 @@ export const AutoSettingsMixin = (SuperClass) => {
     }
 
     async _updateSidebarPanels() {
+      const generation = ++this._sidebarUpdateGeneration;
       const sidebar = await selectTree(
         document.body,
         "home-assistant $ home-assistant-main $ ha-drawer ha-sidebar"
       );
-      if (sidebar) {
-        // force sidebar to re-apply panels with new settings
-        // this is both debounced and only when Browser Mod settings change
-        if (sidebar.__unsubs) {
-          while (sidebar.__unsubs.length) {
-            const unsub = sidebar.__unsubs.pop()!;
-            if (unsub instanceof Promise) {
-              unsub.then((unsubFunc) => unsubFunc());
-            } else {
-              unsub();
-            }
+      if (!sidebar || generation !== this._sidebarUpdateGeneration) return;
+
+      try {
+        // HA gives synced user settings precedence over legacy local settings.
+        const userData = await this.connection.sendMessagePromise({ type: "frontend/get_user_data", key: "sidebar" });
+        if (generation !== this._sidebarUpdateGeneration) return;
+        const readLocalSetting = (key: string) => {
+          try {
+            const value = JSON.parse(localStorage.getItem(key) || "[]");
+            return Array.isArray(value) ? value : [];
+          } catch {
+            return [];
           }
-          sidebar.__unsubs = undefined;
-        }
-        sidebar.__unsubs = sidebar.hassSubscribe?.();
+        };
+        sidebar._panelOrder = userData?.value?.panelOrder ?? readLocalSetting("sidebarPanelOrder");
+        sidebar._hiddenPanels = userData?.value?.hiddenPanels ?? readLocalSetting("sidebarHiddenPanels");
+      } catch (error) {
+        console.warn("Browser Mod: Failed to refresh sidebar settings", error);
       }
     }
 
