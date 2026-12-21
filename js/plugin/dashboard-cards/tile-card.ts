@@ -17,6 +17,7 @@ export class BrowserModTileCard extends LitElement {
   private _tileCard : Promise<any>;
   private _sourceConfig;
   private _entitiesResolved: boolean;
+  private _lastGridRows?: number;
   private _privilegedUser: boolean = false;
   private _entitiesUpdateHandler = () => {
     this._tileCardEntities = window.browser_mod?.browserEntities || {};
@@ -27,10 +28,6 @@ export class BrowserModTileCard extends LitElement {
     super();
     this._tileCard = waitForCardHelpers().then(() => window.loadCardHelpers()).then((ch) => {
       return ch.createCardElement({ type: "tile", entity: "sun.sun" });
-    });
-    this._tileCard.then((tileCard) => {
-      // Force load of tile card editor
-      tileCard.constructor.getConfigElement();
     });
     this._entitiesResolved = false;
   }
@@ -111,6 +108,7 @@ export class BrowserModTileCard extends LitElement {
         rows = Math.max(2, rows);
       }
     }
+    this._lastGridRows = rows;
     return {
       columns,
       rows,
@@ -175,6 +173,12 @@ export class BrowserModTileCard extends LitElement {
     this._entitiesResolved = !replacedConfigJSON.includes("browser_entities.");
     this._config = JSON.parse(replacedConfigJSON);
     updateHostConfig(this, "hui-card", "custom:browser-mod-tile-card", "browser_mod_tile_card", this._config, this._sourceConfig);
+    // The preview can be measured while its entity is still unresolved.
+    // Ask HA to measure again when resolving it changes the row count.
+    const previousRows = this._lastGridRows;
+    if (previousRows !== undefined && this.getGridOptions().rows !== previousRows) {
+      this.dispatchEvent(new Event("card-updated", { bubbles: true, composed: true }));
+    }
   }
 
   private _handleErrorClick() {

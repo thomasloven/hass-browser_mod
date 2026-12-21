@@ -27,10 +27,6 @@ export class BrowserModBadge extends LitElement {
     this._badge = waitForCardHelpers().then(() => window.loadCardHelpers()).then((ch) => {
       return ch.createBadgeElement({ type: "entity", entity: "sun.sun" });
     });
-    this._badge.then((badge) => {
-      // Force load of badge editor
-      badge.constructor.getConfigElement();
-    });
     this._entitiesResolved = false;
   }
 
