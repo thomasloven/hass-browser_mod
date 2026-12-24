@@ -1,72 +1,96 @@
-# ADR 0002: Sign Browser Mod payloads
+# ADR 0002: Approve Browser Mod calls at the backend
 
 - Status: Proposed
-- Date: 2026-11-30; revised 2026-12-14
-- Prerequisite: [PR #1432: enforce authorization for Browser settings](https://github.com/thomasloven/hass-browser_mod/pull/1432), and its ADR 0001
+- Date: 2026-11-30; revised 2026-12-24
+- Prerequisite: [PR #1432: enforce authorization for Browser settings](https://github.com/thomasloven/hass-browser_mod/pull/1432), and ADR 0001
 - Related: [PR #1423](https://github.com/thomasloven/hass-browser_mod/pull/1423)
 
 ## Context
 
-Browser Mod can deliver actions to a browser running under another Home Assistant user's authority. JavaScript, sequences, popup callbacks and arbitrary card content can cause actions to run in the recipient's session. Browser IDs can be shared by multiple connections; the same user can have several sessions. Neither a Browser ID nor a claimed origin establishes who may execute an action.
+A Browser Mod service call received by the backend can deliver a payload to other browsers, where it runs in the receiving user's session. Payloads can include JavaScript, popup callbacks, sequences and other actions. A user able to submit an unrestricted call could therefore cause behavior in another user's browser.
 
-The earlier proposed approval registry would require users to manage separate records for payloads already present in configuration. An inline signature can record an administrator's authorization alongside the action, while preserving a local path for actions that originate and execute within the same browser document.
+Users need to retain existing service-call YAML, including rendered dynamic values, while an administrator can control which calls the backend delivers. Calls executed locally in the frontend do not cross this boundary.
 
 ## Decision
 
-Use signed payloads for sensitive actions that cross a browser or authority boundary, and allow unsigned actions that originate and remain within the same browser document to execute locally without an approval check or server round trip. A locally triggered action with an explicit remote target crosses the boundary. The exception never applies simply because a callback is now executing in the receiving browser.
+When Enforce mode is enabled, the backend checks every browser-directed Browser Mod service call it receives against administrator-approved templates before delivery. A call is allowed only when its complete incoming action, data and targets match a template and the template is enabled. This applies regardless of whether the call came from a browser, automation, script or another server source; a missing user ID does not itself imply trust. Component management services have their own authorization and are not browser-directed payloads.
 
-Enforcement is applied at every entry and execution path, not only at the top-level service. Server delivery verifies authorization per authenticated recipient connection, never by Browser ID or frontend-reported user data alone. Delivery and execution must fail closed when provenance, signature, signed scope or target cannot be established. Define a small, versioned schema of display-only actions that may cross the boundary without a signature; classify JavaScript, unknown payloads, arbitrary cards and executable callbacks as sensitive by default. Inspect sequences and nested actions recursively. Keep any delivery proof or authorization metadata separate from user-controlled payload fields.
+Existing callers continue using normal Browser Mod calls. There is no signature, signed envelope, special parameter syntax in the calling configuration, or signing key. The backend matches the effective values it receives after any Home Assistant rendering. A local Browser Mod action that never reaches the backend remains local and requires no approval round trip. A new Browser Mod call that does reach the backend is checked independently, including one initiated by a popup or card.
 
-### Local provenance and callbacks
+The administrator creates, reviews, enables and revokes templates through a Browser Mod approval panel. The server enforces administrator authorization for all management APIs. Templates and policy are stored durably on the server, separate from configuration broadcast to browsers. Changes take effect for subsequent calls; revocation does not undo actions already delivered.
 
-Track provenance internally through sequences, popups, notification actions and deferred callbacks. Locally originated means the action was initiated in the current document and is not derived from a server-delivered or otherwise remote payload; it is not a browser ID, a matching user, an untrusted flag, or a new origin assigned at callback time. A server-delivered popup's timeout, button, icon or nested action retains its original remote provenance. A local sequence can execute locally until it requests a remote target; that request is checked at the boundary.
+### Template matching
 
-The current frontend exposes document events and callable service methods, so determining trustworthy provenance is a prerequisite for this exception, not an assumption. Remote-delivered card configurations and their nested actions must not be able to masquerade as fresh local events. Audit Home Assistant and custom-card execution paths and implement an unforgeable internal provenance mechanism where possible; if the distinction cannot be guaranteed for a path, require a valid signature or block that path under enforcement. The same-document exception does not defend against already malicious JavaScript or a compromised custom card running in that document.
+Match the whole incoming structure recursively. Fixed fields must have the approved values and types; extra fields, actions or changed nested structure do not match unless explicitly permitted. Normalize only documented equivalent representations, without discarding fields that influence behavior. A template may declare bounded variables and where they may appear. Repeated occurrences of a variable in one match bind to the same value. Match literal text and values deterministically; do not treat variable values as regular expressions or templates. Reject ambiguous, invalid or unsupported templates. Bound template size, variable count and matching work.
 
-### Signing and verification
+For example, the following is illustrative approval syntax, not existing service-call YAML:
 
-Create a signing key pair once on first integration setup or upgrade of an existing installation, using a supported modern algorithm and cryptographically secure randomness. The private key stays server-side in protected, backup-aware integration storage; it is never delivered to any browser or exposed by an admin read API. Only an authenticated administrator can request signing through a server-authorized endpoint, after reviewing the exact scope. Admin-only UI visibility is not authorization. A public verification key, or a self-signed certificate containing it, can be distributed to verifiers with an installation-specific key identifier. The trust anchor is the key obtained from this installation through an authenticated channel, not the certificate's issuer. A certificate authority is not required, and a certificate alone does not prove a payload is authorized. Signing is separate from HTTPS/TLS and does not replace it.
+```yaml
+action: browser_mod.popup
+data:
+  dismissable: true
+  autoclose: false
+  $browser_id:
+    - browser_1
+    - browser_2
+  $user_id:
+    - person.dev
+    - person.dev2
+  title: Test Title for ||$room||
+  content: My popup content for ||$room||
+  $room:
+    - Kitchen
+    - Bedroom
+    - Lounge
+```
 
-The signed envelope covers a versioned, deterministic canonical representation of the complete outer Browser Mod action, nested executable content, permitted parameter schema and positions, caller and recipient restrictions, policy version, and key ID. Exclude only the signature field itself. Specify exact handling of types, duplicate keys, aliases, Unicode, default values and unsupported YAML constructs; reject ambiguity. Signatures are reusable authorization of that exact scope, not proof of a current user's identity or of one-time intent. Changes to a covered field invalidate the signature. Verify before dispatch and before any delayed sensitive action, and check each recipient against the signed scope. A valid signature cannot widen Home Assistant permissions or bypass explicit caller/target restrictions.
+A normal call specifying an allowed non-empty subset of each requested target list, and using the same allowed room in both strings, can match. Variables in this example stand for enumerated literal choices; they do not expand into arbitrary patterns. The approval editor explains which fields are variable and previews examples. The exact serialized syntax, escaping rules, types and supported variable positions are implementation work; approval metadata is not sent as part of ordinary calls.
 
-Maintain an administrator-controlled revocation mechanism for individual signature digests or signing keys, with audit metadata; check it at execution, including delayed callbacks. Signature validation alone cannot implement revocation. A compromised private key permits forged signatures until revoked. Define explicit rotation, recovery and backup/restore behavior: do not silently generate a new trusted key when existing key material is missing, corrupted or unavailable. Provide a Repair and recovery path, and communicate whether old signatures remain valid or must be re-signed. A clean new installation must not inherit another installation's trust without an explicit administrative restore or import. Browser-side verification requires authenticated distribution and rotation of trusted public keys and revocation state; without current trustworthy state, fail closed for remote actions.
+JavaScript can be approved with exact fixed code and explicitly constrained variable data. Any permitted variability in code or other executable fields must match explicitly reviewed finite values; arbitrary text is not implicitly safe code. Popup string content is rendered as HTML by the existing frontend, so a variable used there can change markup: make the permitted values visible during approval and do not infer an unrestricted safe-text wildcard. New parameter types or broad matching rules require explicit design and tests.
 
-### Inline editor workflow
+### Targets and broadcast
 
-Offer administrators a “Sign Browser Mod action” button in supported YAML editors. Parse the current document and locate the outermost Browser Mod action containing the cursor, including its targets and nested actions. If there are multiple possible scopes, malformed YAML, unsupported constructs or uncertain cursor context, ask the user to select or correct the scope; never sign a guessed subset. Show the complete action, recipients, callers, capabilities and parameter constraints for review. The authenticated server signs the reviewed canonical scope and returns only signature metadata, which the editor inserts without unnecessarily reformatting the YAML. Recheck that the editor document and selected scope have not changed while signing; cancel on a mismatch. Editing a signed field requires re-signing.
+Browser and user selectors are combined as a union, consistent with existing behavior. An approval for a Browser ID permits that Browser's selected connections regardless of their logged-in user; an approval for a user selector permits that user's matching connections across browsers. The UI explains both effects. A more restrictive Browser-and-user intersection is not implied by specifying both selectors; any such constraint must be a separate explicit feature.
 
-Home Assistant editor integration points and reliable cursor/scope detection must be investigated; this ADR does not assume a public extension API exists for every editor. Provide an admin-only Browser Mod panel workflow to paste, review and sign an action, with copyable YAML, when the button cannot be supported. Signing must not silently grant broad target or caller scopes. Configurations that refer to external popup cards or other mutable configuration cannot be treated as fully signed merely by signing a reference: include and bind the resolved executable content, require it to be separately signed, or fail closed until a safe design exists.
+Match requested target lists as subsets of the approved lists, after handling strings, lists, aliases, device IDs, area IDs and person/user resolution according to documented service semantics. Unknown or unapproved selectors cannot widen the allowed set. Resolve user-directed recipients using authenticated connection identities, not frontend-reported user data. Resolve the target set and enforce the decision for every recipient connection before sending; a Browser ID can have several connections. Keep authorization and delivery consistent if connections or relevant mappings change.
 
-### Dynamic parameters and templates
+Absent or empty targets that have broadcast semantics require explicit broadcast approval, such as approval metadata `allow_broadcast: true`. A specific-target approval never implies broadcast. Broadcast approval also permits a targeted subset of the same otherwise-matching action. Do not confuse a selector that resolves to no recipients with an absent selector that means all.
 
-Signing rendered values would invalidate signatures whenever values change; signing only an unverified YAML template would allow rendered values to alter executable structure. Provide an explicit signed template/envelope with declared typed, bounded parameters and approved insertion locations. Verify the signed template and schema, validate runtime values server-side before materialization, and ensure substitution changes only declared data fields. Never interpolate parameters into JavaScript source, service names, arbitrary actions or unrestricted target selectors. Parameter values do not need to be signed individually; schema, insertion points, code and allowed scopes do. Start with bounded strings, numbers, booleans, enums and bounded lists. Arbitrary HTML, card configurations, URLs and objects require separately reviewed constraints.
+### Callbacks and popup cards
 
-Home Assistant may render templates before Browser Mod receives a service call. Do not assume the integration can recover or verify the original YAML after rendering. The implementation must define a concrete envelope and supported invocation path that preserves the signed template until verification; ordinary dynamically rendered legacy calls cannot be treated as signed merely because their source once had a signature. Offer migration guidance or require re-signing for unsupported paths.
+A popup's incoming payload, including callback definitions and their nested fields, is matched as part of the parent call. The approval panel displays a tree of callbacks so an administrator can review them together. Matching the parent permits those included callbacks to run locally; no separate callback approval, callback token or forced server round trip is required. If a callback later makes a Browser Mod call to the backend, that call is checked as a new call.
 
-### Migration and Repairs
+A `popup_card_id` is a reference in the incoming call. An approval may fix or constrain that ID; it does not approve, inspect or bind the contents of the referenced card. The card behaves like other cards: local actions execute locally and any Browser Mod call sent to the backend is checked there.
 
-Add a global Enforce mode. New installations start enforced; existing installations retain legacy behavior with enforcement off through an explicit, durable installation migration marker. Do not infer legacy mode from a missing or corrupt store. Persist the policy choice and test upgrade, restore and reinstall behavior. Legacy mode retains the existing cross-browser exposure.
+Form inputs and callback data use the same template model for values present in the incoming call. The backend cannot validate a value that is produced later inside the receiving browser without an additional frontend interaction. The current frontend merges form values into callback data, so those values may affect a local callback after the approved call has been delivered. The approval UI should show form fields and callback structure where present; reviewers must understand this boundary. Do not claim that backend matching alone validates later local values. No separate callback approval mechanism is introduced by this decision.
 
-Create a persistent Home Assistant Repair while legacy mode is active, explaining the risk and linking to migration. Name the future release that changes the default only once maintainers commit to it; announce how explicit legacy choices will be treated. Enabling enforcement takes effect immediately; disabling it is an explicit administrator action that restores the Repair.
+### Enforce mode, discovery and Repairs
 
-Provide an admin-only, rate-limited discovery service and panel to scan accessible configuration and optionally observe calls for a bounded period. Present untrusted, deduplicated candidates with known sources and scopes, and help the administrator locate and sign them. Discovery is incomplete and must never automatically sign or authorize observed payloads. Bound candidate retention and size; render safely and avoid logging code or sensitive values. Under enforcement, block unsigned or invalid sensitive cross-boundary actions, report a useful error, and surface a grouped Repair. Do not replay blocked actions after signing.
+New installations start with Enforce mode on. Existing installations retain legacy behavior with enforcement off when upgraded, using a durable installation/storage migration marker. A missing or corrupt store must not silently enable legacy mode. Persist policy choices and define restore and reinstall behavior. When enforcement is off, existing cross-browser behavior and its exposure remain.
+
+Raise a persistent Home Assistant Repair while legacy mode is active. Explain the exposure, link to migration, and identify the future enforcement release once maintainers have committed to one. Enabling enforcement takes effect immediately; disabling it is an explicit administrator action that restores the warning. Before changing the default for existing installations, announce how an explicit choice to stay in legacy mode will be treated.
+
+Provide an admin-only, rate-limited discovery service and panel. Scan accessible configuration where practical and optionally observe calls for a bounded period. Discovery creates untrusted candidates, never approvals. Administrators can paste a call or select a candidate, inspect the full action and callback tree, mark values as bounded variables, review target and broadcast permissions, and approve the resulting template. Identify sources only when known. Deduplicate and bound candidates, avoid sensitive payloads in logs and Repair text, and make clear that discovery cannot find every dynamically generated or unexercised call.
+
+When enforcement blocks a call, return a useful error and make it available as a candidate where appropriate. Group pending work in Repairs and do not replay blocked calls after approval.
 
 ## Implementation and verification
 
-1. Land the prerequisite settings authorization. Inventory all action entry points, delivery paths, rendering and callback chains; establish connection-level targeting and prove the local-provenance boundary.
-2. Specify the canonical envelope, algorithm, key storage and lifecycle, revocation, signed scopes and authenticated public-key distribution. Implement admin-only signing and server verification.
-3. Implement local execution, remote enforcement and provenance propagation across sequences, popups, cards and delayed callbacks. Fail closed for any path whose provenance or content cannot be bound.
-4. Prototype editor integration and the panel fallback. Define and implement a signed parameter envelope that survives the chosen Home Assistant invocation path.
-5. Implement discovery, Repairs and durable enforcement-mode migration. Test installation, upgrade, backup, restore, rotation, key loss and invalid or revoked signatures.
-6. Test local unsigned actions, remote unsigned denial, mixed-user Browser IDs, same-user other sessions, forged provenance, remote popup callbacks, mutable referenced cards, target or code tampering, canonicalization ambiguity, signing races, template rendering, parameter injection and legacy migration. Run end-to-end tests in Home Assistant with supported editors and representative dashboards.
+1. Land the prerequisite settings authorization and inventory browser-directed service entry points and target resolution.
+2. Specify and implement the template grammar, normalization, deterministic recursive matching and admin-only storage and APIs. Define target, user, area, device and broadcast semantics before enabling enforcement.
+3. Add the approval panel, callback review tree, discovery, Repairs and durable policy migration. Preserve ordinary local frontend calls.
+4. Test exact and variable matches; repeated variables; extra fields and nested callbacks; permitted and denied browser/user subsets; their union; authenticated mixed-user connections; all selector aliases; missing, empty and broadcast targets; revocation; storage failures; upgrades and restores; and legacy calls from browsers, automations and scripts.
+5. Exercise popup cards, form callbacks and JavaScript in Home Assistant. Confirm that a changed incoming callback is rejected and that local callback behavior and later backend calls follow the stated boundary. Document any cases that cannot be enforced without frontend changes.
 
-## Consequences and open work
+## Consequences and limitations
 
-Signatures keep authorization with YAML and avoid a registry lookup for each static payload, but revocation and key trust still require managed state. Signed YAML can be copied and replayed within its authorized scope; explicit caller and target constraints and any required expiry or one-use rules must be specified per capability. Existing legacy calls may need re-signing or migration, especially dynamically rendered calls. An administrator who can request signatures can authorize execution in other users' sessions. Exact editor support, canonical format, parameter envelope, propagation across frontend event paths and revocation checks remain implementation work and must be demonstrated before claiming enforcement.
+This model protects the backend delivery boundary; it does not sandbox code already running locally in a browser or validate data produced there after delivery. Approval of a payload delegates its reviewed behavior to recipients, including included local callbacks. Referenced card contents remain outside the incoming approval match. A later backend call is checked on its own merits.
+
+Approval of a fixed Browser ID can reach any authenticated connection on that ID, including an administrator. Template authors should deliberately choose permitted targets and variable values. Discovery is incomplete, and existing installations remain exposed while legacy mode is active. The grammar, scope controls, handling of dynamically changing target mappings and UI need implementation review. This decision does not assert that the complete system is already secured.
 
 ## Alternatives considered
 
-- A central approved-payload registry: offers straightforward revocation but requires separate records and management for YAML actions.
-- A public certificate authority: does not establish that a signing key belongs to this installation or that its admin approved a payload; adds operational dependency without solving authorization.
-- Same-user or same-Browser-ID automatic trust: can cross session or privilege boundaries.
-- Auto-signing discovered traffic: lets untrusted traffic acquire authorization.
+- Inline signatures: add key lifecycle and editing complexity while the backend already has access to an approval store.
+- Separate approval for every local callback: unnecessary when its definition is included in the incoming approved payload; later backend calls remain independently checked.
+- Inspect or bind referenced popup card contents: unnecessary for checking the incoming call; the reference is matched and the card follows normal action behavior.
+- Automatically approve discovered calls: lets observed, potentially untrusted activity create its own authorization.
