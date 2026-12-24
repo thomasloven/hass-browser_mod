@@ -62,7 +62,7 @@ A popup's incoming payload, including callback definitions and their nested fiel
 
 A `popup_card_id` is a reference in the incoming call. An approval may fix or constrain that ID; it does not approve, inspect or bind the contents of the referenced card. The card behaves like other cards: local actions execute locally and any Browser Mod call sent to the backend is checked there.
 
-Form inputs and callback data use the same template model for values present in the incoming call. The backend cannot validate a value that is produced later inside the receiving browser without an additional frontend interaction. The current frontend merges form values into callback data, so those values may affect a local callback after the approved call has been delivered. The approval UI should show form fields and callback structure where present; reviewers must understand this boundary. Do not claim that backend matching alone validates later local values. No separate callback approval mechanism is introduced by this decision.
+Form inputs and callback data follow the same check boundary. When form values are submitted in a new browser-directed Browser Mod call to the backend, the backend matches that call, including the submitted values, against approved templates before delivery. When a callback uses form values only in the receiving browser, it remains local and does not make a backend call to check. The current frontend merges form values into callback data; the approval UI can show form fields and callback structure where present. Neither case needs a separate callback approval mechanism.
 
 ### Enforce mode, discovery and Repairs
 
@@ -80,11 +80,11 @@ When enforcement blocks a call, return a useful error and make it available as a
 2. Specify and implement the template grammar, normalization, deterministic recursive matching and admin-only storage and APIs. Define target, user, area, device and broadcast semantics before enabling enforcement.
 3. Add the approval panel, callback review tree, discovery, Repairs and durable policy migration. Preserve ordinary local frontend calls.
 4. Test exact and variable matches; repeated variables; extra fields and nested callbacks; permitted and denied browser/user subsets; their union; authenticated mixed-user connections; all selector aliases; missing, empty and broadcast targets; revocation; storage failures; upgrades and restores; and legacy calls from browsers, automations and scripts.
-5. Exercise popup cards, form callbacks and JavaScript in Home Assistant. Confirm that a changed incoming callback is rejected and that local callback behavior and later backend calls follow the stated boundary. Document any cases that cannot be enforced without frontend changes.
+5. Exercise popup cards, form callbacks and JavaScript in Home Assistant. Confirm that a changed incoming callback is rejected, that a local callback stays local, and that a subsequent backend call is matched with the submitted form values.
 
 ## Consequences and limitations
 
-This model protects the backend delivery boundary; it does not sandbox code already running locally in a browser or validate data produced there after delivery. Approval of a payload delegates its reviewed behavior to recipients, including included local callbacks. Referenced card contents remain outside the incoming approval match. A later backend call is checked on its own merits.
+The security boundary is delivery of a browser-directed Browser Mod call by the backend. A payload's included local callbacks run in the recipient browser; any subsequent browser-directed Browser Mod call received by the backend is checked independently with the values it contains. A referenced card's contents are outside the incoming call's match, and the card's later backend calls are checked in the same way.
 
 Approval of a fixed Browser ID can reach any authenticated connection on that ID, including an administrator. Template authors should deliberately choose permitted targets and variable values. Discovery is incomplete, and existing installations remain exposed while legacy mode is active. The grammar, scope controls, handling of dynamically changing target mappings and UI need implementation review. This decision does not assert that the complete system is already secured.
 
