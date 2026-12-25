@@ -11,21 +11,6 @@
 * **i18n:** Add Spanish translation ([#1448](https://github.com/thomasloven/hass-browser_mod/issues/1448)) ([41b5522](https://github.com/thomasloven/hass-browser_mod/commit/41b5522fe4e722580f6374561d9d91de2056064e))
 * **i18n:** add Turkish translation ([#1449](https://github.com/thomasloven/hass-browser_mod/issues/1449)) ([05c032a](https://github.com/thomasloven/hass-browser_mod/commit/05c032a00d4e7edfdfdfd04bf84cce6763c38ef5))
 
-## [3.6.0-beta.0](https://github.com/thomasloven/hass-browser_mod/compare/v3.5.1-beta.0...v3.6.0-beta.0) (2026-12-20)
-
-
-### Features
-
-* **i18n:** Add Basque translation ([#1447](https://github.com/thomasloven/hass-browser_mod/issues/1447)) ([f640624](https://github.com/thomasloven/hass-browser_mod/commit/f64062423c1b298cc7bb1caf12dc14d217f1f320))
-* **i18n:** add Turkish translation ([#1449](https://github.com/thomasloven/hass-browser_mod/issues/1449)) ([05c032a](https://github.com/thomasloven/hass-browser_mod/commit/05c032a00d4e7edfdfdfd04bf84cce6763c38ef5))
-
-### [3.5.1-beta.0](https://github.com/thomasloven/hass-browser_mod/compare/v3.5.0...v3.5.1-beta.0) (2026-12-20)
-
-
-### 📔 Documentation
-
-* Add Dutch (nl) translation ([#1439](https://github.com/thomasloven/hass-browser_mod/issues/1439)) ([e06ff40](https://github.com/thomasloven/hass-browser_mod/commit/e06ff406e6b1f9cdff55e5c91ae8a26d326c7db5))
-
 ## [3.5.0](https://github.com/thomasloven/hass-browser_mod/compare/v3.4.2...v3.5.0) (2026-12-04)
 
 ### Features
