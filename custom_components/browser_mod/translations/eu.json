@@ -1,0 +1,14 @@
+{
+  "config": {
+    "abort": {
+      "single_instance_allowed": "Browser Mod-en instantzia bakarra gehi daiteke."
+    },
+    "step": {}
+  },
+  "issues": {
+    "default_dashboard_plugin_conflict": {
+      "title": "Gatazka default-dashboard pluginarekin",
+      "description": "Default-dashboard plugina detektatu da, eta Browser Mod-en aginte-panel lehenetsiaren funtzionamenduarekin gatazkan dago.\n\nKendu default-dashboard plugina zure konfiguraziotik.\n\nDefault-dashboard plugina kendu ondoren, haren ezarpenak garbitu beharko dituzu abisu hau desagertzeko. Ikusi Browser Mod-en dokumentazioa beheko Informazio gehiago botoiarekin."
+    }
+  }
+}
