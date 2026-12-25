@@ -13,7 +13,11 @@ Users need to retain existing service-call YAML, including rendered dynamic valu
 
 ## Decision
 
-When Enforce mode is enabled, the backend checks every browser-directed Browser Mod service call it receives against administrator-approved templates before delivery. A call is allowed only when its complete incoming action, data and targets match a template and the template is enabled. This applies regardless of whether the call came from a browser, automation, script or another server source; a missing user ID does not itself imply trust. Component management services have their own authorization and are not browser-directed payloads.
+The backend unconditionally rejects `browser_mod.javascript` service calls before delivery, including calls nested in incoming sequences, popup callbacks, notification actions and other supported nested action structures. This non-configurable ban applies in every mode, to every caller and target, even when an approval template or broadcast rule matches. It is evaluated before general approval rules and remains active when Enforce mode is off. Reject the entire incoming call rather than silently removing a nested action. Detect supported action and service aliases and nested lists, and fail closed when a potentially executable incoming structure cannot be reliably inspected. Other attack vectors may require additional unconditional backend restrictions in future updates.
+
+The ban applies to the incoming call and its embedded action definitions. It does not block a `browser_mod.javascript` action that executes locally without reaching the backend. A `popup_card_id` reference is matched as a reference; the backend does not resolve or inspect the referenced card. If an action from that card later sends a Browser Mod call to the backend, the same unconditional ban and approval rules apply.
+
+When Enforce mode is enabled, the backend also checks every other browser-directed Browser Mod service call it receives against administrator-approved templates before delivery. A call is allowed only when its complete incoming action, data and targets match a template and the template is enabled. This applies regardless of whether the call came from a browser, automation, script or another server source; a missing user ID does not itself imply trust. Component management services have their own authorization and are not browser-directed payloads.
 
 Browser-directed calls from Home Assistant scripts and automations are subject to the same check, including when a client triggers the script or automation. An administrator having created the script or automation is not an exemption: triggers and their data can influence the resulting call. Match the actual Browser Mod call received by the backend, including rendered data and targets, against an approved template. Calls outside Browser Mod remain subject to their own Home Assistant authorization, not this template check.
 
@@ -48,7 +52,7 @@ data:
 
 A normal call specifying an allowed non-empty subset of each requested target list, and using the same allowed room in both strings, can match. Variables in this example stand for enumerated literal choices; they do not expand into arbitrary patterns. The approval editor explains which fields are variable and previews examples. The exact serialized syntax, escaping rules, types and supported variable positions are implementation work; approval metadata is not sent as part of ordinary calls.
 
-JavaScript can be approved with exact fixed code and explicitly constrained variable data. Any permitted variability in code or other executable fields must match explicitly reviewed finite values; arbitrary text is not implicitly safe code. Popup string content is rendered as HTML by the existing frontend, so a variable used there can change markup: make the permitted values visible during approval and do not infer an unrestricted safe-text wildcard. New parameter types or broad matching rules require explicit design and tests.
+The unconditional ban cannot be overridden by a template for fixed JavaScript code or variable data. Popup string content is rendered as HTML by the existing frontend, so a variable used there can change markup: make the permitted values visible during approval and do not infer an unrestricted safe-text wildcard. New parameter types or broad matching rules require explicit design and tests.
 
 ### Targets and broadcast
 
@@ -68,7 +72,7 @@ Form inputs and callback data follow the same check boundary. When form values a
 
 ### Enforce mode, discovery and Repairs
 
-New installations start with Enforce mode on. Existing installations retain legacy behavior with enforcement off when upgraded, using a durable installation/storage migration marker. A missing or corrupt store must not silently enable legacy mode. Persist policy choices and define restore and reinstall behavior. When enforcement is off, existing cross-browser behavior and its exposure remain.
+New installations start with Enforce mode on. Existing installations retain legacy behavior with enforcement off when upgraded, using a durable installation/storage migration marker. A missing or corrupt store must not silently enable legacy mode. Persist policy choices and define restore and reinstall behavior. When enforcement is off, the unconditional backend JavaScript ban still applies; other existing cross-browser behavior and its exposure remain.
 
 Raise a persistent Home Assistant Repair while legacy mode is active. Explain the exposure, link to migration, and identify the future enforcement release once maintainers have committed to one. Enabling enforcement takes effect immediately; disabling it is an explicit administrator action that restores the warning. Before changing the default for existing installations, announce how an explicit choice to stay in legacy mode will be treated.
 
@@ -78,15 +82,15 @@ When enforcement blocks a call, return a useful error and make it available as a
 
 ## Implementation and verification
 
-1. Land the prerequisite settings authorization and inventory browser-directed service entry points and target resolution.
+1. Land the prerequisite settings authorization and inventory browser-directed service entry points and target resolution. Implement the unconditional backend JavaScript ban independently of Enforce mode, covering nested incoming actions while preserving local calls.
 2. Specify and implement the template grammar, normalization, deterministic recursive matching and admin-only storage and APIs. Define target, user, area, device and broadcast semantics before enabling enforcement.
 3. Add the approval panel, callback review tree, discovery, Repairs and durable policy migration. Preserve ordinary local frontend calls.
 4. Test exact and variable matches; repeated variables; extra fields and nested callbacks; permitted and denied browser/user subsets; their union; authenticated mixed-user connections; all selector aliases; missing, empty and broadcast targets; revocation; storage failures; upgrades and restores; and calls from browsers, automations and scripts. Include client-triggered scripts and automations, varying rendered values and targets, and calls without a user ID.
-5. Exercise popup cards, form callbacks and JavaScript in Home Assistant. Confirm that a changed incoming callback is rejected, that a local callback stays local, and that a subsequent backend call is matched with the submitted form values.
+5. Exercise popup cards, form callbacks and JavaScript in Home Assistant. Confirm that direct and nested backend JavaScript calls are rejected in every mode and cannot be allowed by a template, including calls from scripts and automations; confirm that JavaScript which remains local still works. Confirm that a changed incoming callback is rejected, that a local callback stays local, and that a subsequent backend call is matched with the submitted form values.
 
 ## Consequences and limitations
 
-The security boundary is delivery of a browser-directed Browser Mod call by the backend. A payload's included local callbacks run in the recipient browser; any subsequent browser-directed Browser Mod call received by the backend is checked independently with the values it contains. A referenced card's contents are outside the incoming call's match, and the card's later backend calls are checked in the same way.
+The security boundary is delivery of a browser-directed Browser Mod call by the backend. Direct or embedded `browser_mod.javascript` actions are rejected at that boundary in every mode. Other payloads' included local callbacks run in the recipient browser; any subsequent browser-directed Browser Mod call received by the backend is checked independently with the values it contains. A referenced card's contents are outside the incoming call's match, and the card's later backend calls are checked in the same way. Local `browser_mod.javascript` calls remain unaffected.
 
 Approval of a fixed Browser ID can reach any authenticated connection on that ID, including an administrator. Template authors should deliberately choose permitted targets and variable values. Discovery is incomplete, and existing installations remain exposed while legacy mode is active. The grammar, scope controls, handling of dynamically changing target mappings and UI need implementation review. This decision does not assert that the complete system is already secured.
 
