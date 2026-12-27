@@ -147,6 +147,8 @@ async def async_setup_connection(hass):
             browserSettings.update(data)
         await store.set_browser(browserID, **browserSettings)
 
+    # Only admin users can unregister a browser
+    @websocket_api.require_admin
     @websocket_api.websocket_command(
         {
             vol.Required("type"): WS_UNREGISTER,
