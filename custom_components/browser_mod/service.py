@@ -1,6 +1,8 @@
 import logging
 
+import voluptuous as vol
 from homeassistant.helpers import device_registry
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.util import dt as dt_util
 from homeassistant.exceptions import ServiceValidationError
 
@@ -140,7 +142,12 @@ async def async_setup_services(hass):
 
     handlerFunctions = locals()
     for service in BROWSER_MOD_COMPONENT_SERVICES:        
-        if service in handlerFunctions:
+        if service == "deregister_browser":
+            async_register_admin_service(
+                hass, DOMAIN, service, deregister_browser,
+                schema=vol.Schema({}, extra=vol.ALLOW_EXTRA),
+            )
+        elif service in handlerFunctions:
             hass.services.async_register(DOMAIN, service, handlerFunctions[service])
         else:
             _LOGGER.error("Component handler service %s not found", service)
