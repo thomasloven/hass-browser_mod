@@ -116,9 +116,9 @@ async def async_setup_connection(hass):
             newBrowserID = data[BROWSER_ID]
             del data[BROWSER_ID]
 
-            # Validate and move before awaiting persistence, so another
-            # request cannot occupy the destination between those steps.
-            if not await store.rename_browser(
+            # Keep the store move and runtime device changes in the same
+            # event-loop turn, before persistence can yield to another request.
+            if not store.rename_browser(
                 browserID, newBrowserID, data,
                 allow_overwrite=connection.user.is_admin,
             ):
@@ -136,6 +136,7 @@ async def async_setup_connection(hass):
             browserID = newBrowserID
             dev = getBrowser(hass, browserID)
             dev.update_settings(hass, store.get_browser(browserID).asdict())
+            await store.updated()
             return
 
         # Create and/or update Browser device

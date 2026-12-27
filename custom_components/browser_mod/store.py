@@ -163,8 +163,8 @@ class BrowserModStore:
         del self.data.browsers[browserID]
         await self.updated()
 
-    async def rename_browser(self, old_id, new_id, data, *, allow_overwrite):
-        """Move a browser record without yielding between validation and mutation."""
+    def rename_browser(self, old_id, new_id, data, *, allow_overwrite):
+        """Move a browser record synchronously; the caller must persist the change."""
         browsers = self.data.browsers
         if old_id not in browsers:
             return False
@@ -180,7 +180,6 @@ class BrowserModStore:
         destination = browsers.get(new_id, BrowserStoreData())
         destination.__dict__.update(settings)
         browsers[new_id] = destination
-        await self.updated()
         return True
 
     def get_user_settings(self, name):

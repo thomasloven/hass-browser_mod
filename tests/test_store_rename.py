@@ -41,7 +41,7 @@ class RenameBrowserTest(unittest.IsolatedAsyncioTestCase):
         destination = store_module.BrowserStoreData(locked=True)
         destination.settings.defaultAction = {"service": "test"}
         self.store.data.browsers["new"] = destination
-        result = await self.store.rename_browser("old", "new", {}, allow_overwrite=False)
+        result = self.store.rename_browser("old", "new", {}, allow_overwrite=False)
         self.assertFalse(result)
         self.assertIs(self.store.data.browsers["new"], destination)
         self.assertTrue(destination.locked)
@@ -57,16 +57,19 @@ class RenameBrowserTest(unittest.IsolatedAsyncioTestCase):
             await resume.wait()
 
         self.store.updated = paused_update
-        task = asyncio.create_task(
-            self.store.rename_browser("old", "new", {}, allow_overwrite=False)
-        )
+        async def rename_and_persist():
+            result = self.store.rename_browser("old", "new", {}, allow_overwrite=False)
+            await self.store.updated()
+            return result
+
+        task = asyncio.create_task(rename_and_persist())
         await entered.wait()
         self.assertNotIn("old", self.store.data.browsers)
         self.assertIn("new", self.store.data.browsers)
         # A competing non-admin move cannot take the reserved destination.
         self.store.data.browsers["other"] = store_module.BrowserStoreData()
         self.assertFalse(
-            await self.store.rename_browser("other", "new", {}, allow_overwrite=False)
+            self.store.rename_browser("other", "new", {}, allow_overwrite=False)
         )
         # An admin change made during persistence must not be overwritten later.
         self.store.data.browsers["new"].locked = True
