@@ -10,7 +10,7 @@ Browser Mod settings can contain actions that run in a browser under its logged-
 
 ## Decision
 
-Enforce authorization at the server endpoint. Global and user settings require an administrator. For Browser registration requests, discard non-admin changes to Browser settings and locks, and reject non-admin changes to or removal of locked Browsers. Preserve auto-registration and camera and go2rtc toggles on unlocked Browsers. Validate Browser renames and move the stored record before yielding to persistence, so competing requests cannot take the destination between validation and the move.
+Enforce authorization at the server endpoint. Global and user settings require an administrator. For Browser registration requests, discard non-admin changes to Browser settings and locks, and reject non-admin changes to locked Browsers. Unregistering any Browser requires an administrator, both through the WebSocket command and the deregistration service; this matches the admin-only frontend controls. Preserve auto-registration and camera and go2rtc toggles on unlocked Browsers. Validate Browser renames and move the stored record before yielding to persistence, so competing requests cannot take the destination between validation and the move.
 
 These checks apply to requests regardless of which frontend or client sends them. The frontend's admin-only controls remain useful for presentation but are not the authorization boundary.
 

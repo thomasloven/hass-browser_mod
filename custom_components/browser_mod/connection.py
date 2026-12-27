@@ -161,12 +161,6 @@ async def async_setup_connection(hass):
         browserID = msg[BROWSER_ID]
         store = hass.data[DOMAIN][DATA_STORE]
 
-        if not connection.user.is_admin and store.get_browser(browserID).locked:
-            connection.send_error(
-                msg["id"], websocket_api.ERR_UNAUTHORIZED, "Browser is locked"
-            )
-            return
-
         deleteBrowser(hass, browserID)
         await store.delete_browser(browserID)
 
