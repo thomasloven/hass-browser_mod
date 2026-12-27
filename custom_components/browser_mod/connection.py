@@ -109,6 +109,7 @@ async def async_setup_connection(hass):
 
             data.pop("settings", None)
             data.pop("locked", None)
+            data.pop("registered", None)
 
         if BROWSER_ID in data:
             # Change ID of registered browser
