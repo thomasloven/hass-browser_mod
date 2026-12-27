@@ -69,6 +69,31 @@ export class SidebarSettingsCustomSelector {
     const base = await hass_base_el();
     if (base && this._dialogEditSidebar) {
       await provideHass(this._dialogEditSidebar);
+      // The native dialog loads the signed-in user's settings when opened. We
+      // are editing Browser Mod settings, which can belong to another user or
+      // browser, so keep the values supplied below instead.
+      if (this._dialogEditSidebar._getData) {
+        this._dialogEditSidebar._getData = async () => {};
+      }
+      // Home Assistant excludes the editor's default dashboard from the
+      // hidden list. Preserve it and allow it to be edited for any target.
+      const computeHidden = this._dialogEditSidebar._computeHiddenPanels?.bind(this._dialogEditSidebar);
+      if (computeHidden) {
+        this._dialogEditSidebar._computeHiddenPanels = () => [
+          ...new Set([...computeHidden(), ...(this._dialogEditSidebar._hidden ?? [])]),
+        ];
+      }
+      const updated = this._dialogEditSidebar.updated?.bind(this._dialogEditSidebar);
+      this._dialogEditSidebar.updated = (changed) => {
+        updated?.(changed);
+        const editor = this._dialogEditSidebar?.shadowRoot?.querySelector("ha-items-display-editor");
+        if (editor?.items?.some((item) => item.disableHiding)) {
+          const seen = new Set();
+          editor.items = editor.items
+            .filter((item) => !seen.has(item.value) && seen.add(item.value))
+            .map((item) => ({ ...item, disableHiding: false }));
+        }
+      };
       this._dialogEditSidebar._order = JSON.parse(this.order);
       this._dialogEditSidebar._hidden = JSON.parse(this.hidden);
       this._dialogEditSidebar._initDirtyTracking?.(
