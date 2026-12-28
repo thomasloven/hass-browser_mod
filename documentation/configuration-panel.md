@@ -165,6 +165,8 @@ _Tips:_
 
 Home Assistant 2025.6 introduced a sidebar settings dialog to replace the in place edit mode. Browser Mod uses this dialog for editing sidebar order and visibility.
 
+The editor allows any dashboard to be hidden and does not label a default, since settings can apply to multiple users with different defaults. Home Assistant still displays the active user's default dashboard in their sidebar, even if the saved settings hide it.
+
 __IMPORTANT__: Home Assistant will store sidebar settings in the Home Assistant user profile. This will prevent Browser and Global sidebar settings from being applied. If a user has sidebar settings synced to their user profile, a warning will be display with an option to clear the synced settings to allow Browser Mod to take precedence.
 
 #### Home Assistant prior to 2025.6
