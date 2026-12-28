@@ -4,20 +4,20 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const ts = require("typescript");
 
-const source = fs.readFileSync("js/config_panel/sidebar-dialog-default.ts", "utf8");
+const source = fs.readFileSync("js/config_panel/sidebar-settings-custom-selector.ts", "utf8");
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS },
 }).outputText;
 const moduleExports = {};
-vm.runInNewContext(compiled, { exports: moduleExports });
-const { maskSidebarDialogDefault } = moduleExports;
+vm.runInNewContext(compiled, { exports: moduleExports, require: () => ({}) });
+const prepareDialog = moduleExports.SidebarSettingsCustomSelector.prototype.prepareDialog;
 
 for (const property of ["hass", "_config"]) {
   test(`masks and updates the dialog's ${property} without changing user data`, () => {
     const updates = [];
     const initial = { userData: { default_panel: "dashboard-a", other: true } };
     const dialog = { [property]: initial, requestUpdate: (...args) => updates.push(args) };
-    maskSidebarDialogDefault(dialog, property);
+    prepareDialog(dialog);
 
     const masked = dialog[property];
     assert.notEqual(masked.userData.default_panel, "dashboard-a");
@@ -40,8 +40,16 @@ for (const property of ["hass", "_config"]) {
 
 test("accepts data supplied after the dialog is created", () => {
   const dialog = { requestUpdate() {} };
-  maskSidebarDialogDefault(dialog, "_config");
+  prepareDialog(dialog);
   assert.equal(dialog._config, undefined);
   dialog._config = { systemData: { default_panel: "home" } };
   assert.ok(dialog._config.userData.default_panel);
+});
+
+test("preparing the dialog prevents a native settings load", async () => {
+  let loads = 0;
+  const dialog = { _getData() { loads++; }, requestUpdate() {} };
+  prepareDialog(dialog);
+  await dialog._getData();
+  assert.equal(loads, 0);
 });
