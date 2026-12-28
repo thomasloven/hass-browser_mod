@@ -1,0 +1,181 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Tests: Set up environment",
+      "type": "shell",
+      "command": "python3 -m venv .venv && .venv/bin/python -m pip install -e '.[test]' && .venv/bin/python -m playwright install chromium && npm ci",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "always"
+      }
+    },
+    {
+      "label": "HA: Start persistent server",
+      "type": "shell",
+      "command": "HA_VERSION=\"$(cat tests/HA_VERSION)\" HA_CONFIG_PATH=tests/ha-config HA_CUSTOM_COMPONENTS_PATH=custom_components HA_SETUP_INTEGRATION=browser_mod .venv/bin/python -m ha_testcontainer.ha_server",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "ha-server",
+        "pattern": {
+          "regexp": "^$"
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^Starting Home Assistant",
+          "endsPattern": "Home Assistant is ready at"
+        }
+      },
+      "presentation": {
+        "panel": "dedicated",
+        "reveal": "always",
+        "group": "ha"
+      }
+    },
+    {
+      "label": "pytest: All tests",
+      "type": "process",
+      "command": "${workspaceFolder}/tests/run-pytest.sh",
+      "args": [
+        "--all"
+      ],
+      "group": "test",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "group": "pytest"
+      }
+    },
+    {
+      "label": "pytest: All tests (Update)",
+      "type": "process",
+      "command": "${workspaceFolder}/tests/run-pytest.sh",
+      "args": [
+        "--all"
+      ],
+      "group": "test",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "group": "pytest"
+      },
+      "options": {
+        "env": {
+          "SNAPSHOT_UPDATE": "1"
+        }
+      }
+    },
+    {
+      "label": "pytest: Smoke tests",
+      "type": "process",
+      "command": "${workspaceFolder}/tests/run-pytest.sh",
+      "args": [
+        "@tests/smoke.txt"
+      ],
+      "group": "test",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "group": "pytest"
+      }
+    },
+    {
+      "label": "pytest: Feature tests",
+      "type": "process",
+      "command": "${workspaceFolder}/tests/run-pytest.sh",
+      "args": [
+        "@tests/feature.txt"
+      ],
+      "group": "test",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "group": "pytest"
+      }
+    },
+    {
+      "label": "pytest: All scenarios",
+      "type": "process",
+      "command": "${workspaceFolder}/tests/run-pytest.sh",
+      "args": [
+        "tests/visual/test_scenarios.py"
+      ],
+      "group": "test",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "group": "pytest"
+      }
+    },
+    {
+      "label": "pytest: All scenarios (Update)",
+      "type": "process",
+      "command": "${workspaceFolder}/tests/run-pytest.sh",
+      "args": [
+        "tests/visual/test_scenarios.py"
+      ],
+      "group": "test",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "group": "pytest"
+      },
+      "options": {
+        "env": {
+          "SNAPSHOT_UPDATE": "1"
+        }
+      }
+    },
+    {
+      "label": "pytest: Run single scenario",
+      "type": "process",
+      "command": "${workspaceFolder}/tests/run-pytest.sh",
+      "args": [
+        "tests/visual/test_scenarios.py",
+        "-k",
+        "${input:scenarioId}"
+      ],
+      "group": "test",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "group": "pytest"
+      }
+    },
+    {
+      "label": "pytest: Run single scenario (Update)",
+      "type": "process",
+      "command": "${workspaceFolder}/tests/run-pytest.sh",
+      "args": [
+        "tests/visual/test_scenarios.py",
+        "-k",
+        "${input:scenarioId}"
+      ],
+      "group": "test",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "group": "pytest"
+      },
+      "options": {
+        "env": {
+          "SNAPSHOT_UPDATE": "1"
+        }
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "id": "scenarioId",
+      "type": "promptString",
+      "description": "Scenario ID or pytest -k expression (e.g. popup_card)"
+    }
+  ]
+}
