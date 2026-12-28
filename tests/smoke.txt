@@ -1,0 +1,2 @@
+tests/test_suite_manifest.py
+tests/test_startup.py

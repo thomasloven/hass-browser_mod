@@ -1,0 +1,29 @@
+id: popup_card
+description: Open a custom popup-card from a light's more-info action
+view_path: popup-card
+
+cards:
+  - type: custom:popup-card
+    entity: light.bed_light
+    title: Custom popup
+    card:
+      type: markdown
+      content: A custom popup card
+  - type: tile
+    entity: light.bed_light
+    tap_action:
+      action: more-info
+
+interactions:
+  - type: click
+    root: hui-tile-card
+    selector: ha-card
+    settle_ms: 1000
+
+assertions:
+  - type: element_present
+    root: browser-mod-popup
+    selector: hui-markdown-card
+  - type: snapshot
+    name: 01_popup_card
+    threshold: 0.01

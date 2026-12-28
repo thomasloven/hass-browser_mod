@@ -1,5 +1,12 @@
 node_modules/
 **/__pycache__/
-.vscode
+.vscode/*
+!.vscode/tasks.json
 .env
 custom_components/hacs/
+.venv/
+.pytest_cache/
+.ha_env
+tests/visual/snapshots/*.actual.png
+
+*.egg-info/

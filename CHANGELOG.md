@@ -1,3 +1,10 @@
+### [3.6.1-beta.0](https://github.com/thomasloven/hass-browser_mod/compare/v3.6.0...v3.6.1-beta.0) (2026-12-28)
+
+
+### Bug Fixes
+
+* sidebar editor default dashboard handling ([#1456](https://github.com/thomasloven/hass-browser_mod/issues/1456)) ([3775b92](https://github.com/thomasloven/hass-browser_mod/commit/3775b92624d71dfabb08543514542d5a191f58a7)), closes [#1455](https://github.com/thomasloven/hass-browser_mod/issues/1455)
+
 ## [3.6.0](https://github.com/thomasloven/hass-browser_mod/compare/v3.5.0...v3.6.0) (2026-12-25)
 
 

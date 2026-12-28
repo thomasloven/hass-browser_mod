@@ -8,6 +8,28 @@ export class SidebarSettingsCustomSelector {
   _type: string;
   _target: string;
   _allUsers: Array<any>;
+
+  // No single user's default applies to browser or global sidebar settings.
+  // Mask it only on this dialog; HA resolves the actual default at display time.
+  prepareDialog(dialog: any) {
+    const originalWillUpdate = dialog.willUpdate;
+    dialog.willUpdate = function (changedProperties) {
+      for (const property of ["hass", "_config"]) {
+        const value = this[property];
+        // Panel URL paths cannot contain a slash. A non-empty value prevents
+        // fallback to the system or browser default.
+        if (value && value.userData?.default_panel !== "__browser_mod_no_default__/") {
+          this[property] = {
+            ...value,
+            userData: { ...value.userData, default_panel: "__browser_mod_no_default__/" },
+          };
+        }
+      }
+      originalWillUpdate?.call(this, changedProperties);
+    };
+    // Keep the selected Browser Mod settings when the native dialog opens.
+    if (dialog._getData) dialog._getData = async () => {};
+  }
   
   constructor(element) {
     this._element = element;
@@ -66,6 +88,7 @@ export class SidebarSettingsCustomSelector {
   async setupDialog() {
     if (!this._dialogAvailable) return;
     this._dialogEditSidebar = document.createElement("dialog-edit-sidebar");
+    this.prepareDialog(this._dialogEditSidebar);
     const base = await hass_base_el();
     if (base && this._dialogEditSidebar) {
       await provideHass(this._dialogEditSidebar);
