@@ -1,5 +1,6 @@
 import { LitElement } from "lit";
 import { selectTree, provideHass, hass_base_el, frontendSettingsAdaptiveDialogStyle } from "../helpers";
+import { maskSidebarDialogDefault } from "./sidebar-dialog-default";
 
 export class SidebarSettingsCustomSelector {
   _element: LitElement;
@@ -66,6 +67,9 @@ export class SidebarSettingsCustomSelector {
   async setupDialog() {
     if (!this._dialogAvailable) return;
     this._dialogEditSidebar = document.createElement("dialog-edit-sidebar");
+    const dialog = this._dialogEditSidebar;
+    maskSidebarDialogDefault(dialog, "hass");
+    maskSidebarDialogDefault(dialog, "_config");
     const base = await hass_base_el();
     if (base && this._dialogEditSidebar) {
       await provideHass(this._dialogEditSidebar);
@@ -75,25 +79,6 @@ export class SidebarSettingsCustomSelector {
       if (this._dialogEditSidebar._getData) {
         this._dialogEditSidebar._getData = async () => {};
       }
-      // Home Assistant excludes the editor's default dashboard from the
-      // hidden list. Preserve it and allow it to be edited for any target.
-      const computeHidden = this._dialogEditSidebar._computeHiddenPanels?.bind(this._dialogEditSidebar);
-      if (computeHidden) {
-        this._dialogEditSidebar._computeHiddenPanels = () => [
-          ...new Set([...computeHidden(), ...(this._dialogEditSidebar._hidden ?? [])]),
-        ];
-      }
-      const updated = this._dialogEditSidebar.updated?.bind(this._dialogEditSidebar);
-      this._dialogEditSidebar.updated = (changed) => {
-        updated?.(changed);
-        const editor = this._dialogEditSidebar?.shadowRoot?.querySelector("ha-items-display-editor");
-        if (editor?.items?.some((item) => item.disableHiding)) {
-          const seen = new Set();
-          editor.items = editor.items
-            .filter((item) => !seen.has(item.value) && seen.add(item.value))
-            .map((item) => ({ ...item, disableHiding: false }));
-        }
-      };
       this._dialogEditSidebar._order = JSON.parse(this.order);
       this._dialogEditSidebar._hidden = JSON.parse(this.hidden);
       this._dialogEditSidebar._initDirtyTracking?.(
