@@ -281,6 +281,11 @@ def getBrowserByConnection(hass, connection):
 @callback
 def removeDevice(hass, browserID, deviceID):
     """Remove a device by browserID."""
+    # A new registration may have reused the registry entry while this job was
+    # queued. Its runtime browser must retain the device and its entities.
+    if browserID in hass.data[DOMAIN][DATA_BROWSERS]:
+        return
+
     dr = device_registry.async_get(hass)
 
     # Remove the device from the registry

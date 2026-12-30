@@ -51,7 +51,9 @@ export class BrowserModSettingsTable extends LitElement {
   }
 
   protected shouldUpdate(changedProperties: PropertyValues): boolean {
-    if ((changedProperties).has("settingKey")) {
+    if (changedProperties.has("hass") && changedProperties.get("hass") === undefined && this.hass !== undefined) {
+      return true;
+    } else if ((changedProperties).has("settingKey")) {
       return true;
     } else if (changedProperties.has("tableData")) {
       const oldTableData = changedProperties.get("tableData");

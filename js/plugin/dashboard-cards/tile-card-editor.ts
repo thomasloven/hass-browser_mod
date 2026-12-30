@@ -1,16 +1,13 @@
-import { css, html, LitElement, nothing, PropertyValues, TemplateResult } from "lit";
-import { property, queryAsync, state } from "lit/decorators.js";
-import { breakCamelCase, capitalize, selectTree } from "../../helpers";
+import { css, html, LitElement, nothing, TemplateResult } from "lit";
+import { property, state } from "lit/decorators.js";
+import { breakCamelCase, capitalize } from "../../helpers";
+import "./native-config-editor";
 
 export class BrowserModTileCardEditor extends LitElement {
   @property() hass;
   @state() _config;
   @state() _tileCardEntities;
   
-  @queryAsync("hui-tile-card-editor")
-  private _tileCardEditor: Promise<any>;
-
-  private _tileCardConfig;
   private _entitiesUpdateHandler = () => {
     this._tileCardEntities = window.browser_mod?.browserEntities || {};
   };
@@ -19,46 +16,16 @@ export class BrowserModTileCardEditor extends LitElement {
     super.connectedCallback();
 
     this._tileCardEntities = window.browser_mod?.browserEntities || {};
-    this.addEventListener("browser-mod-entities-update", this._entitiesUpdateHandler);
+    window.browser_mod?.addEventListener("browser-mod-entities-update", this._entitiesUpdateHandler);
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.removeEventListener("browser-mod-entities-update", this._entitiesUpdateHandler);
+    window.browser_mod?.removeEventListener("browser-mod-entities-update", this._entitiesUpdateHandler);
   }
   
   setConfig(config): void {
     this._config = config;
-  }
-
-  protected firstUpdated(_changedProperties: PropertyValues): void {
-    this.updateComplete.then(() => {
-      this._tileCardEditor?.then(async (editor) => {
-        let selector = null;
-        let attempts = 0;
-        while (!selector && attempts < 10) {
-          selector = await selectTree(editor, "$ ha-form $ ha-selector");
-          if (!selector) {
-            await new Promise((resolve) => setTimeout(resolve, 100));
-            attempts++;
-          }
-        }
-        selector?.style.setProperty("display", "none");
-      });
-    });
-  }
-
-  protected willUpdate(_changedProperties: PropertyValues): void {
-    if (_changedProperties.has("_config")) {
-      this._tileCardEditor?.then((editor) => {
-        this._tileCardConfig = { 
-          ...this._config, 
-          entity: this._getEntity(this._config.entity)
-        };
-        // Set config directly to avoid StructError with any custom options like card_mod
-        editor._config = this._tileCardConfig;
-      });
-    }
   }
 
   private _getEntity(browserEntity: string): string | null {
@@ -79,11 +46,13 @@ export class BrowserModTileCardEditor extends LitElement {
   protected render(): unknown {
     if (!this._config) return nothing;
     const entitySelect = this._renderEntitySelect();
-    const tileCardEditor = html`<hui-tile-card-editor
+    const tileCardEditor = html`<browser-mod-native-config-editor
         .hass=${this.hass}
         .config=${this._config}
+        .entity=${this._getEntity(this._config.entity)}
+        .elementType=${"card"}
         @config-changed=${this._tileCardConfigChanged}
-      ></hui-tile-card-editor>`;
+      ></browser-mod-native-config-editor>`;
     return html`
       <div class="entity-select">
         ${entitySelect}
@@ -124,7 +93,7 @@ export class BrowserModTileCardEditor extends LitElement {
 
   private _tileCardConfigChanged(ev: CustomEvent): void {
     ev.stopPropagation();
-    this._config = { ...ev.detail.config, entity: this._config.entity };
+    this._config = { ...ev.detail.config, type: this._config.type, entity: this._config.entity };
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config } }));
   }
 

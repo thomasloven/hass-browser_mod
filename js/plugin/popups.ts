@@ -1,6 +1,5 @@
 import { Unpromise } from "@watchable/unpromise";
 import {
-  loadLoadCardHelpers,
   hass_base_el,
   BROWSER_MOD_CLOSE_ANCHOR,
   popupContentContainsIframe,
@@ -13,8 +12,6 @@ export const PopupMixin = (SuperClass) => {
 
     constructor() {
       super();
-
-      loadLoadCardHelpers();
 
       this.addEventListener("browser-mod-popup-opened", this.popupStateListener);
       this.addEventListener("browser-mod-popup-closed", this.popupStateListener);      

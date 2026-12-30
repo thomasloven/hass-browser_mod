@@ -8,7 +8,13 @@ This panel is accessible by admins from the Browser Mod integration entry in Dev
 
 This section shows all currently registered _Browsers_ and allows you to unregister them. This is useful e.g. if a `BrowserID` has changed or if you do not have access to a device anymore.
 
-You can also lock browsers so they cannot be unregistered by a non-admin user.
+Only admin users can unregister Browsers, including unlocked Browsers. You can
+also lock a Browser to prevent non-admin users from changing its registration
+data. Admins can unregister a locked Browser from this panel.
+
+Global, User and Browser settings can only be changed by admin users. Non-admin
+users can still register their own Browser (for example, with auto-register),
+but cannot change its settings.
 
 ### Register CAST browser
 

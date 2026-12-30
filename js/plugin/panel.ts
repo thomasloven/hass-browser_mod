@@ -74,9 +74,11 @@ export const PanelStateMixin = (SuperClass) => {
     };
 
     _panelTitle(panel) {
-      if (panel?.hass?.localize) {
+      if (!panel?.panel) return "";
+      const localize = this.hass?.localize ?? panel?.hass?.localize;
+      if (localize) {
         const translationKey = this._getPanelNameTranslationKey(panel.panel);
-        return panel.hass.localize(translationKey) || panel.panel?.title || "";
+        return localize(translationKey) || panel.panel?.title || "";
       }
       return panel?.panel?.title || "";
     }

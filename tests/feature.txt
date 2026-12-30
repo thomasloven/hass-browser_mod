@@ -1,1 +1,5 @@
 tests/test_services.py
+tests/test_frontend_regressions.py
+tests/test_browser_delete.py
+tests/test_connection_rename.py
+tests/test_store_rename.py

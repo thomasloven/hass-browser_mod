@@ -1,6 +1,6 @@
 import { LitElement, html, css } from "lit";
 import { property } from "lit/decorators.js";
-import { loadConfigDashboard } from "../helpers";
+import { loadConfigDashboard, loadHaForm } from "../helpers";
 
 import "./browser-settings-card";
 
@@ -10,6 +10,8 @@ import { BrowserModRegisteredBrowsersCard } from "./browser-settings-card";
 const bmWindow = window as any;
 
 loadConfigDashboard().then(() => {
+  // The settings dashboard does not necessarily load ha-form on a fresh page.
+  loadHaForm().catch((error) => console.error("Browser Mod: Failed to load ha-form", error));
   class BrowserModBrowserPanel extends LitElement {
     @property() hass;
     @property() narrow;

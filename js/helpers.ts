@@ -113,30 +113,15 @@ export async function provideHass(el) {
   base.provideHass(el);
 }
 
-export const loadLoadCardHelpers = async () => {
-  if (window.loadCardHelpers !== undefined) return;
-
-  await customElements.whenDefined("partial-panel-resolver");
-  const ppResolver = document.createElement("partial-panel-resolver");
-  const routes = (ppResolver as any)._getRoutes([
-    {
-      component_name: "lovelace",
-      url_path: "a",
-    },
-  ]);
-  await routes?.routes?.a?.load?.();
-  // Load resources
-  try {
-    const llPanel = document.createElement("ha-panel-lovelace");
-    (llPanel as any).hass = await hass();
-    (llPanel as any).panel = { config: { mode: "yaml" } };
-    await (llPanel as any)._fetchConfig(false);
-  } catch (e) {}
+export const waitForCardHelpers = async () => {
+  while (typeof window.loadCardHelpers !== "function") {
+    await new Promise((resolve) => window.setTimeout(resolve, 100));
+  }
 };
 
 export const loadHaForm = async () => {
   if (customElements.get("ha-form")) return;
-  await loadLoadCardHelpers();
+  await waitForCardHelpers();
   const helpers = await window.loadCardHelpers();
   if (!helpers) return;
   const card = await helpers.createCardElement({ type: "button" });
@@ -146,7 +131,7 @@ export const loadHaForm = async () => {
 
 export const loadHuiCardPicker = async () => {
   if (customElements.get("hui-card-picker")) return;
-  await loadLoadCardHelpers();
+  await waitForCardHelpers();
   const helpers = await window.loadCardHelpers();
   if (!helpers) return;
   // vertical-stack is used to load hui-card-picker
@@ -195,8 +180,8 @@ export const loadDeveloperToolsTemplate = async () => {
 };
 
 export const loadHaDialog = async () => {
-  await customElements.whenDefined("ha-panel-lovelace");
   if (customElements.get("ha-dialog")) return;
+  await waitForCardHelpers();
   const haEl = await hass_base_el();
   if (!haEl) return;
   const ch = await window.loadCardHelpers();
