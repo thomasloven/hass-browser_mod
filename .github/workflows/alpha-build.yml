@@ -1,4 +1,4 @@
-name: 4.0.0 Alpha Build
+name: 5.0.0 Alpha Build
 
 on:
   workflow_dispatch:
@@ -28,7 +28,7 @@ jobs:
       - name: Set alpha version
         id: version
         run: |
-          version="4.0.0-alpha.${GITHUB_RUN_NUMBER}"
+          version="5.0.0-alpha.${GITHUB_RUN_NUMBER}"
           if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
             version="${version}.${GITHUB_RUN_ATTEMPT}"
           fi
