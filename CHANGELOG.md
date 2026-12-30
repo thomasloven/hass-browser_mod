@@ -1,3 +1,32 @@
+## [4.0.0-beta.0](https://github.com/thomasloven/hass-browser_mod/compare/v3.6.1...v4.0.0-beta.0) (2026-12-30)
+
+
+**Requires Home Assistant 2027.1.0 (beta/dev) or greater**
+
+### ⚠ BREAKING CHANGES
+
+* This requires Home Assistant 2027.1 or later.
+On older versions, popups and other features that use card helpers
+may wait until a dashboard has been opened.
+
+* Fix card helper initialization on Home Assistant 2027.1
+
+* Remove generated frontend artifacts
+
+* Move frontend tests to feature_tests
+
+* Document custom card resource loading in popups
+
+### Bug Fixes
+
+* Browser Mod panels on fresh page loads may not show form or expander areas correctly ([#1443](https://github.com/thomasloven/hass-browser_mod/issues/1443)) ([1c5c4b6](https://github.com/thomasloven/hass-browser_mod/commit/1c5c4b657144c7cfee8a50ae045588e9d72134c2))
+* Browser Mod tile and badge visibility with Home Assistant 2027.1 card/badge skeleton wrappers ([#1446](https://github.com/thomasloven/hass-browser_mod/issues/1446)) ([7b8df4a](https://github.com/thomasloven/hass-browser_mod/commit/7b8df4a04e2b916d28d9f03ee34e2482d2c84181))
+* Browser Mod tile and badge visual editors for HA 2027.1 ([#1451](https://github.com/thomasloven/hass-browser_mod/issues/1451)) ([f477734](https://github.com/thomasloven/hass-browser_mod/commit/f4777345ae322e6cf0fcab5fd7d49f12437b76f3))
+* Card helper initialization on Home Assistant 2027.1 ([#1442](https://github.com/thomasloven/hass-browser_mod/issues/1442)) ([19eef65](https://github.com/thomasloven/hass-browser_mod/commit/19eef654a1d21d7ee57a68b6f4515a4deaffc3e8))
+* enforce admin authorization for Browser settings ([#1432](https://github.com/thomasloven/hass-browser_mod/issues/1432)) ([4f7cc78](https://github.com/thomasloven/hass-browser_mod/commit/4f7cc78c78bd301b4ca4c3e7168d2d1999994a0f))
+* Live state updates for custom popup cards in Home Assistant 2027.1.0 ([#1444](https://github.com/thomasloven/hass-browser_mod/issues/1444)) ([2f6ca93](https://github.com/thomasloven/hass-browser_mod/commit/2f6ca93c35b58440f1a5649e01c718d3a19cfb80))
+* Sidebar edit compatibility with Home Assistant 2027.1 ([#1450](https://github.com/thomasloven/hass-browser_mod/issues/1450)) ([3892308](https://github.com/thomasloven/hass-browser_mod/commit/3892308310218d02cbe416c7da7bac57f639b04a))
+
 ### [3.6.1](https://github.com/thomasloven/hass-browser_mod/compare/v3.6.0...v3.6.1) (2026-12-28)
 
 

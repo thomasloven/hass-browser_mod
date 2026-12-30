@@ -1,6 +1,7 @@
 """Regression tests for browser record renames."""
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 import importlib.util
 from pathlib import Path
 import sys
@@ -29,7 +30,7 @@ def load_store_module():
 store_module = load_store_module()
 
 
-class RenameBrowserTest(unittest.IsolatedAsyncioTestCase):
+class RenameBrowserTest(unittest.TestCase):
     def setUp(self):
         self.store = object.__new__(store_module.BrowserModStore)
         self.store.data = store_module.ConfigStoreData()
@@ -37,7 +38,7 @@ class RenameBrowserTest(unittest.IsolatedAsyncioTestCase):
             registered=True
         )
 
-    async def test_existing_destination_is_preserved(self):
+    def test_existing_destination_is_preserved(self):
         destination = store_module.BrowserStoreData(locked=True)
         destination.settings.defaultAction = {"service": "test"}
         self.store.data.browsers["new"] = destination
@@ -48,7 +49,14 @@ class RenameBrowserTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(destination.settings.defaultAction, {"service": "test"})
         self.assertIn("old", self.store.data.browsers)
 
-    async def test_move_is_visible_before_persistence_yields(self):
+    def test_move_is_visible_before_persistence_yields(self):
+        # The test runner may already have an event loop in the calling thread.
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            executor.submit(
+                lambda: asyncio.run(self._move_is_visible_before_persistence_yields())
+            ).result()
+
+    async def _move_is_visible_before_persistence_yields(self):
         entered = asyncio.Event()
         resume = asyncio.Event()
 

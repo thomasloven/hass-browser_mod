@@ -1,6 +1,7 @@
 """Regression test for registration during rename persistence."""
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 import importlib.util
 from pathlib import Path
 import sys
@@ -78,8 +79,15 @@ class Store:
         await self.resume.wait()
 
 
-class RenameConnectionTest(unittest.IsolatedAsyncioTestCase):
-    async def test_registration_during_persistence_keeps_new_old_id_device(self):
+class RenameConnectionTest(unittest.TestCase):
+    def test_registration_during_persistence_keeps_new_old_id_device(self):
+        # The test runner may already have an event loop in the calling thread.
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            executor.submit(
+                lambda: asyncio.run(self._registration_during_persistence_keeps_new_old_id_device())
+            ).result()
+
+    async def _registration_during_persistence_keeps_new_old_id_device(self):
         module = load_connection()
         store = Store()
         hass = types.SimpleNamespace(
