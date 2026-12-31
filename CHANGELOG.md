@@ -1,3 +1,10 @@
+## [4.0.0-beta.1](https://github.com/thomasloven/hass-browser_mod/compare/v4.0.0-beta.0...v4.0.0-beta.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* Popup card live state updates for core cards with HA 2027.1.0 ([#1465](https://github.com/thomasloven/hass-browser_mod/issues/1465)) ([5f7cff1](https://github.com/thomasloven/hass-browser_mod/commit/5f7cff1cbd97dd88f5728bca97b7df4f4c669c30)), closes [#1464](https://github.com/thomasloven/hass-browser_mod/issues/1464)
+
 ## [4.0.0-beta.0](https://github.com/thomasloven/hass-browser_mod/compare/v3.6.1...v4.0.0-beta.0) (2026-12-30)
 
 
