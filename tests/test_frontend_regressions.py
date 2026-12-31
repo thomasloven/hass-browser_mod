@@ -103,97 +103,56 @@ def test_entity_mapping_updates_host_and_recreated_preview(dashboard_page, kind)
         assert state["resolved"] is resolved
 
 
-def test_popup_custom_card_state_subscription_lifecycle(dashboard_page):
-    dashboard_page.evaluate("window.browser_mod.showPopup({title: 'Initialize', content: 'Ready'})")
-    dashboard_page.wait_for_function("() => customElements.get('browser-mod-popup')")
-    result = dashboard_page.evaluate("""async () => {
-      const popup = document.createElement('browser-mod-popup');
-      popup._styleAttributes = {};
-      const events = [];
-      popup.addEventListener('context-request', event => {
-        event.stopPropagation();
-        events.push(event);
-      });
-      document.body.append(popup);
-      const controller = popup._cardHass;
-      const initial = {'sensor.test': {state: 'one'}};
-      let reads = 0;
-      const hass = Object.defineProperty({language: 'en'}, 'states', {
-        enumerable: true, get() { reads++; return initial; }
-      });
-      const builtIn = {}, card = {};
-      let unsubscribed = 0, staleUnsubscribed = 0;
-      try {
-        controller.setHass(hass);
-        controller.setCard(builtIn, false);
-        controller.setOpen(true);
-        const builtInForwarded = builtIn.hass === hass && events.length === 0;
-        controller.setCard(card, true);
-        const first = card.hass;
-        controller.connected();
-        controller.setOpen(true);
-        const oneSubscription = events.length === 1 && events[0].context === 'states' && events[0].subscribe;
-        const states = {'sensor.test': {state: 'two'}};
-        const unsubscribe = () => unsubscribed++;
-        events[0].callback(states, unsubscribe);
-        const second = card.hass;
-        events[0].callback(states, unsubscribe);
-        const unchanged = card.hass === second;
-        controller.setHass(Object.defineProperty({language: 'fr'}, 'states', {
-          enumerable: true, get() { throw new Error('snapshot was not reused'); }
-        }));
-        const forwarded = first !== hass && first.states === initial && second !== first &&
-          second.states === states && card.hass.states === states && card.hass.language === 'fr' && reads === 1;
-        controller.setHass({language: 'fr', states});
-        const replacement = {};
-        controller.setCard(replacement, true);
-        const replaced = unsubscribed === 1 && events.length === 2;
-        events[1].callback(states, () => unsubscribed++);
-        const replacementUpdated = replacement.hass.states === states;
-        controller.disconnected();
-        const disconnected = unsubscribed === 2;
-        controller.connected();
-        const reconnected = events.length === 3;
-        controller.setOpen(false);
-        events[2].callback({}, () => staleUnsubscribed++);
-        return {builtInForwarded, oneSubscription, unchanged, forwarded, replaced,
-          replacementUpdated, disconnected, reconnected, stale: staleUnsubscribed === 1};
-      } finally { popup.remove(); }
-    }""")
-    assert all(result.values()), result
-
-
-def test_popup_forwards_custom_card_updates_until_close(dashboard_page):
-    dashboard_page.evaluate("window.browser_mod.showPopup({title: 'Initialize', content: 'Ready'})")
-    dashboard_page.wait_for_function("() => customElements.get('browser-mod-popup')")
-    result = dashboard_page.evaluate("""async () => {
+def test_popup_forwards_custom_card_updates_until_close(dashboard_page, ha):
+    entity = "light.bed_light"
+    ha.api("POST", "services/light/turn_off", json={"entity_id": entity}).raise_for_status()
+    dashboard_page.evaluate("""() => {
       if (!customElements.get('browser-mod-test-card')) {
         customElements.define('browser-mod-test-card', class extends HTMLElement {
+          constructor() {
+            super();
+            this.attachShadow({mode: 'open'}).innerHTML = '<ha-card>Test</ha-card>';
+          }
           setConfig(config) { this.config = config; }
+          set hass(hass) {
+            this.state = hass.states[this.config.entity]?.state;
+            this.assignments = (this.assignments || 0) + 1;
+          }
         });
       }
-      const popup = document.createElement('browser-mod-popup');
-      popup._styleAttributes = {};
-      const events = [];
-      popup.addEventListener('context-request', event => { event.stopPropagation(); events.push(event); });
-      document.body.append(popup);
-      let unsubscribed = 0;
-      try {
-        popup.hass = window.browser_mod.hass;
-        await popup.updateComplete;
-        await popup._build_card({type: 'custom:browser-mod-test-card'});
-        popup.openDialog();
-        const card = popup.content;
-        const states = {'sensor.test': {state: 'changed'}};
-        events[0].callback(states, () => unsubscribed++);
-        popup.hass = {...window.browser_mod.hass, language: 'fr'};
-        await popup.updateComplete;
-        const forwarded = card.hass.states === states && card.hass.language === 'fr';
-        await popup.closeDialog();
-        return {forwarded, unsubscribed};
-      } finally { popup.remove(); }
+      window.browser_mod.showPopup({title: 'Custom card', content: {
+        type: 'custom:browser-mod-test-card', entity: 'light.bed_light'
+      }});
     }""")
-    assert result == {"forwarded": True, "unsubscribed": 1}
+    dashboard_page.wait_for_function("""() => {
+      const popup = document.querySelector('home-assistant').shadowRoot.querySelector('browser-mod-popup');
+      const wrapper = popup?.content;
+      const card = wrapper?._element;
+      if (wrapper?.localName !== 'hui-card' || !popup.open || card?.state !== 'off'
+          || !card.shadowRoot.querySelector('style.browser-mod-style')) return false;
+      window.testPopupCard = card;
+      return true;
+    }""")
+    ha.api("POST", "services/light/turn_on", json={"entity_id": entity}).raise_for_status()
+    dashboard_page.wait_for_function("() => window.testPopupCard?.state === 'on'")
+    dashboard_page.evaluate("""() => {
+      window.testPopupCard.dispatchEvent(new CustomEvent('ll-rebuild', {bubbles: true, composed: true}));
+    }""")
+    dashboard_page.wait_for_function("""() => {
+      const popup = document.querySelector('home-assistant').shadowRoot.querySelector('browser-mod-popup');
+      const card = popup?.content?._element;
+      return card !== window.testPopupCard && card?.state === 'on'
+        && card.shadowRoot.querySelectorAll('style.browser-mod-style').length === 1;
+    }""")
+    dashboard_page.evaluate("""() => {
+      const popup = document.querySelector('home-assistant').shadowRoot.querySelector('browser-mod-popup');
+      window.testPopupCard = popup.content._element;
+      window.browser_mod.closePopup({});
+    }""")
+    dashboard_page.wait_for_function("() => !window.testPopupCard.isConnected")
+    ha.api("POST", "services/light/turn_off", json={"entity_id": entity}).raise_for_status()
+    dashboard_page.wait_for_function("() => window.browser_mod.hass.states['light.bed_light'].state === 'off'")
+    assert dashboard_page.evaluate("() => window.testPopupCard.state") == "on"
 
 
 @pytest.mark.parametrize("kind", ["tile-card", "badge"])

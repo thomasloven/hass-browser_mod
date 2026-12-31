@@ -6,15 +6,21 @@ import {ifDefined} from 'lit/directives/if-defined.js';
 import {
   ensureArray,
   provideHass,
-  selectTree,
   BROWSER_MOD_CLOSE_ANCHOR,
 } from "../helpers";
 import { loadHaForm, waitForCardHelpers } from "../helpers";
 import { ObjectSelectorMonitor } from "../object-selector-monitor";
-import { PopupCardHass } from "./popup-card-hass";
-import { icon } from "./types";
+import { icon, LovelaceCard, LovelaceCardConfig } from "./types";
 import { BrowserModPopupParams } from "./popups";
 import structuredClone from "@ungap/structured-clone";
+
+interface HuiPopupCard extends HTMLElement {
+  hass: any;
+  config: LovelaceCardConfig;
+  preview: boolean;
+  load(): void;
+  _element?: LovelaceCard & { updateComplete?: Promise<unknown> };
+}
 
 export class BrowserModPopup extends LitElement {
   @state() open = false;
@@ -59,25 +65,21 @@ export class BrowserModPopup extends LitElement {
   _styleSequence: string[];
   _styleSequenceIndex: number;
   _expectingCloseEvent: boolean;
-  private _cardHass = new PopupCardHass(this);
+  private _popupCard?: HuiPopupCard;
 
   connectedCallback() {
     super.connectedCallback();
-    this._cardHass.connected();
     this._objectSelectorMonitor = new ObjectSelectorMonitor(
       this,
       (value: boolean) => { this._formDataValid = value }
     );
   }
 
-  disconnectedCallback() {
-    this._cardHass.disconnected();
-    super.disconnectedCallback();
-  }
-
   updated(_changedProperties: PropertyValues): void {
     super.updated(_changedProperties);
-    if (_changedProperties.has("hass")) this._cardHass.setHass(this.hass);
+    if (_changedProperties.has("hass") && this._popupCard) {
+      this._popupCard.hass = this.hass;
+    }
     if (_changedProperties.has("_styleAttributes")) {
       Object.keys(this._styleAttributes).forEach((key) => {
         if (this._styleAttributes[key]) {
@@ -108,8 +110,7 @@ export class BrowserModPopup extends LitElement {
     }
     if (!this.open) return true;
     this.open = false;
-    this._cardHass.setOpen(false);
-    this._cardHass.setCard(undefined, false);
+    this._popupCard = undefined;
     this._objectSelectorMonitor.stopMonitoring();
     this.card?.remove?.();
     this.card = undefined;
@@ -156,7 +157,6 @@ export class BrowserModPopup extends LitElement {
 
   openDialog() {
     this.open = true;
-    this._cardHass.setOpen(true);
     this._expectingCloseEvent = false;
     this.updateComplete.then(async () => {
       if (this.adaptive && this.adaptive_force_bottom_sheet) {
@@ -226,19 +226,7 @@ export class BrowserModPopup extends LitElement {
     });
 
     this.updateComplete.then(() => {
-      if (this.card) {
-        selectTree(this.content, "$").then((el) => {
-          if (!el) return;
-          const styleEl = document.createElement("style");
-          styleEl.classList.add("browser-mod-style");
-          styleEl.innerHTML = `
-          ha-card {
-            box-shadow: none !important;
-            border: none !important;
-          }`;
-          el.appendChild(styleEl);
-        });
-      }
+      if (this._popupCard) this._applyPopupCardStyles(this._popupCard);
       if (this._formdata) {
         setTimeout(() => this._objectSelectorMonitor.startMonitoring(), 0);
       }
@@ -308,19 +296,43 @@ export class BrowserModPopup extends LitElement {
 
   async _build_card(config) {
     await waitForCardHelpers();
-    const helpers = await window.loadCardHelpers();
-    const card = await helpers.createCardElement(config);
-    this._cardHass.setHass(this.hass ?? window.browser_mod.hass);
-    this._cardHass.setCard(card, config.type?.startsWith("custom:") ?? false);
-    this.content = card;
-    if (!customElements.get(card.localName)) {
-      customElements.whenDefined(card.localName).then(() => {
-        this._build_card(config);
-      });
-    }
-    card.addEventListener("ll-rebuild", () => {
-      this._build_card(config);
+    // Loading the helpers also loads hui-card via HA's stack/grid cards.
+    await window.loadCardHelpers();
+    await customElements.whenDefined("hui-card");
+    const card = document.createElement("hui-card") as HuiPopupCard;
+    card.hass = this.hass ?? window.browser_mod.hass;
+    card.config = config;
+    card.preview = false;
+    // HA manages the actual card's state subscriptions, lazy loading and rebuilds.
+    card.addEventListener("card-updated", (event) => {
+      if (event.composedPath()[0] === card) this._applyPopupCardStyles(card);
     });
+    card.addEventListener("card-visibility-changed", (event) => {
+      if (event.composedPath()[0] === card) this._applyPopupCardStyles(card);
+    });
+    card.load();
+    this._popupCard = card;
+    this.content = card;
+  }
+
+  private async _applyPopupCardStyles(wrapper: HuiPopupCard) {
+    // The wrapper can emit a visibility change before attaching its inner card.
+    await Promise.resolve();
+    const card = wrapper._element;
+    if (!card?.isConnected || this._popupCard !== wrapper || !this.open) return;
+    await customElements.whenDefined(card.localName);
+    await card.updateComplete;
+    if (this._popupCard !== wrapper || !this.open || wrapper._element !== card || !card.isConnected) return;
+    const root = card.shadowRoot;
+    if (!root || root.querySelector("style.browser-mod-style")) return;
+    const styleEl = document.createElement("style");
+    styleEl.classList.add("browser-mod-style");
+    styleEl.textContent = `
+      ha-card {
+        box-shadow: none !important;
+        border: none !important;
+      }`;
+    root.appendChild(styleEl);
   }
 
   _setFormdata(schema) {
@@ -377,6 +389,7 @@ export class BrowserModPopup extends LitElement {
     this._formDataValid = true;
     this.title = title;
     this.card = undefined;
+    this._popupCard = undefined;
     this.card_mod = card_mod;
     this.uix = uix;
     this._initialStyle = initial_style ?? size ?? "normal";
@@ -734,6 +747,9 @@ export class BrowserModPopup extends LitElement {
       }
       :host([card]) .content .container {
         padding: 8px 8px 20px 8px;
+      }
+      :host([card]) .container > hui-card {
+        display: block;
       }
       .title {
         display: flex;

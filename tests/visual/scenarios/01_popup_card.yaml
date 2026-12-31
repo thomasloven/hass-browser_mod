@@ -23,7 +23,26 @@ interactions:
 assertions:
   - type: element_present
     root: browser-mod-popup
-    selector: hui-markdown-card
+    selector: hui-card hui-markdown-card
+  - type: element_present
+    root:
+      - browser-mod-popup
+      - hui-markdown-card
+    selector: style.browser-mod-style
+  - type: css_property
+    root:
+      - browser-mod-popup
+      - hui-markdown-card
+    selector: ha-card
+    property: boxShadow
+    expected: none
+  - type: css_property
+    root:
+      - browser-mod-popup
+      - hui-markdown-card
+    selector: ha-card
+    property: borderTopWidth
+    expected: 0px
   - type: snapshot
     name: 01_popup_card
     threshold: 0.01

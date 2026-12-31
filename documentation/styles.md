@@ -282,6 +282,8 @@ style_sequence:
 
 There may be cases where cards used in popups have styling also not accessible. The prior example is one such case where the padding for the markdown card used for popup content cannot be styled directly.
 
+Popup content cards are hosted in Home Assistant's native `hui-card` wrapper (and its `ha-skeleton-overlay`). Popup-level UIX and card-mod styles still target the popup itself. Descendant selectors such as `hui-markdown-card $` continue to select the content card; styles that used a direct-child selector from the popup's content container may need to account for the additional elements.
+
 The example below uses [UIX](https://github.com/Lint-Free-Technology/uix) to reduce the generous padding around the markdown card. The markdown element with padding is in the shadow root of `hui-markdown-card` (uix selector `hui-markdown-card $:`).
 
 ```yaml
