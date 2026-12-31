@@ -1,0 +1,67 @@
+id: popup_card_live_state
+description: A direct tile card in a popup receives live entity state changes
+view_path: popup-card-live-state
+
+cards:
+  - type: custom:popup-card
+    entity: light.bed_light
+    title: Live state
+    card:
+      type: tile
+      entity: light.bed_light
+  - type: tile
+    entity: light.bed_light
+    tap_action:
+      action: more-info
+
+setup:
+  - type: ha_service
+    domain: light
+    service: turn_off
+    entity_id: light.bed_light
+
+interactions:
+  - type: click
+    root: hui-tile-card
+    selector: ha-card
+    settle_ms: 1000
+  - type: assert
+    assertions:
+      - type: object_property_text_equals
+        root: browser-mod-popup
+        selector: hui-card hui-tile-card
+        property: _stateObj.state
+        expected: "off"
+  - type: ha_service
+    domain: light
+    service: turn_on
+    entity_id: light.bed_light
+  - type: wait
+    ms: 1000
+
+assertions:
+  - type: object_property_text_equals
+    root: browser-mod-popup
+    selector: hui-card hui-tile-card
+    property: _stateObj.state
+    expected: "on"
+  - type: css_property
+    root:
+      - browser-mod-popup
+      - hui-tile-card
+    selector: ha-card
+    property: boxShadow
+    expected: none
+  - type: css_property
+    root:
+      - browser-mod-popup
+      - hui-tile-card
+    selector: ha-card
+    property: borderTopWidth
+    expected: 0px
+
+teardown:
+  - type: ha_service
+    domain: light
+    service: turn_off
+    entity_id: light.bed_light
