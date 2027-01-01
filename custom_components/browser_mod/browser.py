@@ -264,7 +264,7 @@ def deleteBrowsers(hass, browsers_include, browsers_exclude):
 
     if browsers_exclude:
         dr = device_registry.async_get(hass)
-        devices = [dev for dev in dr.devices.data.values() if any(identifier for identifier in dev.identifiers if identifier[0] == DOMAIN)]
+        devices = [dev for dev in dr.devices if any(identifier for identifier in dev.identifiers if identifier[0] == DOMAIN)]
         for dev in devices:
             if dev.identifiers and list(dev.identifiers)[0][1] not in browsers_exclude:
                 _LOGGER.debug("deleteBrowsers: Deleting browser %s (not excluded)", list(dev.identifiers)[0][1])
