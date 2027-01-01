@@ -1,3 +1,10 @@
+## [4.0.0-beta.2](https://github.com/thomasloven/hass-browser_mod/compare/v4.0.0-beta.1...v4.0.0-beta.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* iterate the device registry instead of its deprecated mapping ([#1466](https://github.com/thomasloven/hass-browser_mod/issues/1466)) ([3d909a9](https://github.com/thomasloven/hass-browser_mod/commit/3d909a9e5297573d0a5f1daad4a0acea14abb03f))
+
 ## [4.0.0-beta.1](https://github.com/thomasloven/hass-browser_mod/compare/v4.0.0-beta.0...v4.0.0-beta.1) (2026-12-31)
 
 
